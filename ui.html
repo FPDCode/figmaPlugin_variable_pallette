@@ -1,0 +1,2424 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --bg: var(--figma-color-bg, #fff);
+    --bg-secondary: var(--figma-color-bg-secondary, #f5f5f5);
+    --bg-hover: var(--figma-color-bg-hover, #e5e5e5);
+    --text: var(--figma-color-text, #1e1e1e);
+    --text-secondary: var(--figma-color-text-secondary, #757575);
+    --border: var(--figma-color-border, #e6e6e6);
+    --brand: var(--figma-color-bg-brand, #0d99ff);
+    --brand-text: var(--figma-color-text-onbrand, #fff);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 11px/1.4 Inter, -apple-system, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px 0;
+  }
+  .top-bar h1 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    flex: 1;
+  }
+  .tabs {
+    display: flex;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+    gap: 4px;
+  }
+  .tabs button {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    padding: 8px 12px;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 500;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+  .tabs button.active {
+    color: var(--text);
+    border-bottom-color: var(--brand);
+  }
+  .panel {
+    display: none;
+    flex: 1;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel.active { display: flex; }
+  header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .update-body {
+    flex: 1;
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .update-body p {
+    margin: 0;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+  .update-body .hint {
+    background: var(--bg-secondary);
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 11px;
+  }
+  .update-body .hint code {
+    font-family: monospace;
+    font-size: 10px;
+    background: var(--bg);
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+  input[type="text"], input[type="number"], select {
+    background: var(--bg-secondary);
+    border: 1px solid transparent;
+    color: var(--text);
+    padding: 6px 8px;
+    border-radius: 6px;
+    font: inherit;
+    outline: none;
+    width: 100%;
+  }
+  input[type="text"]:focus, input[type="number"]:focus, select:focus {
+    border-color: var(--brand);
+    background: var(--bg);
+  }
+  .toolbar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .toolbar button {
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+  }
+  .toolbar button:hover { background: var(--bg-hover); color: var(--text); }
+  main {
+    flex: 1;
+    overflow: auto;
+    padding: 8px 0;
+  }
+  .empty {
+    padding: 32px 16px;
+    text-align: center;
+    color: var(--text-secondary);
+  }
+  .collection {
+    border-bottom: 1px solid var(--border);
+  }
+  .collection-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    cursor: pointer;
+    user-select: none;
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .collection-header:hover { background: var(--bg-secondary); }
+  .collection-header .name {
+    flex: 1;
+    font-weight: 600;
+  }
+  .caret {
+    width: 10px;
+    height: 10px;
+    transition: transform 0.15s;
+  }
+  .collapsed .caret { transform: rotate(-90deg); }
+  .count {
+    color: var(--text-secondary);
+    font-size: 10px;
+  }
+  .col-action {
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+    padding: 3px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 10px;
+  }
+  .col-action:hover { background: var(--bg-hover); color: var(--text); }
+  .mode-select {
+    width: auto;
+    min-width: 80px;
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+  .var-list {
+    padding: 0 8px 8px;
+  }
+  .collapsed > .var-list { display: none; }
+  .folder {
+    margin-top: 2px;
+  }
+  .folder-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+    color: var(--text-secondary);
+  }
+  .folder-header:hover { background: var(--bg-hover); color: var(--text); }
+  .folder-header .folder-caret {
+    width: 8px;
+    height: 8px;
+    transition: transform 0.15s;
+    flex-shrink: 0;
+  }
+  .folder.collapsed > .folder-header .folder-caret { transform: rotate(-90deg); }
+  .folder.collapsed > .folder-children { display: none; }
+  .folder-name {
+    flex: 1;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .folder-count {
+    font-size: 10px;
+    opacity: 0.7;
+  }
+  .folder-children {
+    padding-left: 12px;
+    border-left: 1px solid var(--border);
+    margin-left: 8px;
+  }
+  .var-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .var-row:hover { background: var(--bg-hover); }
+  .var-row input[type="checkbox"] {
+    margin: 0;
+    accent-color: var(--brand);
+  }
+  .swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    flex-shrink: 0;
+    background-image:
+      linear-gradient(45deg, #ccc 25%, transparent 25%),
+      linear-gradient(-45deg, #ccc 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #ccc 75%),
+      linear-gradient(-45deg, transparent 75%, #ccc 75%);
+    background-size: 8px 8px;
+    background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+  }
+  .swatch-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 3px;
+  }
+  .var-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .var-hex {
+    color: var(--text-secondary);
+    font-family: monospace;
+    font-size: 10px;
+  }
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--bg);
+  }
+  .settings {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .field label {
+    font-size: 10px;
+    color: var(--text-secondary);
+  }
+  .checks {
+    display: flex;
+    gap: 12px;
+    font-size: 11px;
+  }
+  .checks label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+  .actions .selected-count {
+    flex: 1;
+    color: var(--text-secondary);
+    align-self: center;
+  }
+  button.primary {
+    background: var(--brand);
+    color: var(--brand-text);
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 500;
+  }
+  button.primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  button.ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+  }
+  .ramp-swatch {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+    background: transparent;
+    transition: transform 0.05s ease;
+  }
+  .ramp-swatch:active { transform: scale(0.96); }
+  .ramp-swatch:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+  .swatch-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .swatch-row input[type="text"] { flex: 1; }
+  .eyedropper {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.05s ease;
+  }
+  .eyedropper:hover { background: var(--bg-hover); }
+  .eyedropper:active { transform: scale(0.96); }
+  .eyedropper:disabled { opacity: 0.4; cursor: not-allowed; }
+  .cp-popover {
+    position: fixed;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    z-index: 100;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+    width: 224px;
+    display: none;
+  }
+  .cp-popover.open { display: block; }
+  .cp-sv {
+    position: relative;
+    width: 100%;
+    height: 160px;
+    border-radius: 4px;
+    cursor: crosshair;
+    overflow: hidden;
+    touch-action: none;
+  }
+  .cp-sv-marker {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+    margin-left: -6px;
+    margin-top: -6px;
+    pointer-events: none;
+    background: transparent;
+  }
+  .cp-hue {
+    position: relative;
+    width: 100%;
+    height: 12px;
+    border-radius: 6px;
+    margin-top: 10px;
+    cursor: pointer;
+    touch-action: none;
+    background: linear-gradient(to right,
+      #ff0000 0%, #ffff00 16.66%, #00ff00 33.33%,
+      #00ffff 50%, #0000ff 66.66%, #ff00ff 83.33%, #ff0000 100%);
+  }
+  .cp-hue-marker {
+    position: absolute;
+    top: -3px;
+    width: 4px;
+    height: 18px;
+    border-radius: 2px;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.4);
+    margin-left: -2px;
+    pointer-events: none;
+  }
+  .cp-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: 10px;
+  }
+  .cp-preview {
+    width: 32px;
+    height: 24px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .cp-popover input[type="text"] {
+    flex: 1;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <h1>Variable Palette</h1>
+</div>
+<nav class="tabs">
+  <button data-tab-btn="create" class="active">Create palette</button>
+  <button data-tab-btn="update">Update variables</button>
+  <button data-tab-btn="bindings">Bindings</button>
+  <button data-tab-btn="ramp">Generate ramp</button>
+  <button data-tab-btn="batch">Batch</button>
+  <button data-tab-btn="sort">Sort group</button>
+  <button data-tab-btn="reconnect">Reconnect</button>
+  <button data-tab-btn="calc">Calculator</button>
+</nav>
+
+<section class="panel active" data-tab="create">
+  <header>
+    <input type="text" id="search" placeholder="Search variables…" />
+    <div class="toolbar">
+      <button id="select-all">Select all</button>
+      <button id="select-none">Clear</button>
+      <button id="expand-all">Expand all</button>
+      <button id="collapse-all">Collapse all</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="empty" id="empty">Loading color variables…</div>
+  </main>
+
+  <footer>
+    <div class="settings">
+      <div class="field">
+        <label for="title">Title</label>
+        <input type="text" id="title" value="Color Palette" />
+      </div>
+      <div class="field">
+        <label for="columns">Columns</label>
+        <input type="number" id="columns" value="6" min="1" max="20" />
+      </div>
+      <div class="field">
+        <label for="size">Swatch size</label>
+        <input type="number" id="size" value="120" min="40" max="400" />
+      </div>
+      <div class="field">
+        <label for="gap">Gap</label>
+        <input type="number" id="gap" value="12" min="0" max="64" />
+      </div>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="incl-name" checked /> Names</label>
+      <label><input type="checkbox" id="bind-var" checked /> Bind to variable</label>
+      <label><input type="checkbox" id="bind-alias" /> Bind to alias target</label>
+      <label><input type="checkbox" id="split-group" /> Separate per group</label>
+      <label><input type="checkbox" id="single-row" /> Single row</label>
+    </div>
+    <div class="actions">
+      <span class="selected-count" id="count">0 selected</span>
+      <button class="ghost" id="cancel">Close</button>
+      <button class="primary" id="create" disabled>Create palette</button>
+    </div>
+  </footer>
+</section>
+
+<section class="panel" data-tab="update">
+  <div class="update-body">
+    <p>Push fill colors — or variable aliases — back into source variables.</p>
+    <div class="hint">
+      <strong>How it works:</strong>
+      <ol style="margin: 6px 0 0 16px; padding: 0;">
+        <li>Select a palette frame (or any container with named swatches).</li>
+        <li>Click <strong>Scan & update</strong>.</li>
+      </ol>
+      <p style="margin-top: 8px;">Each rectangle's name (e.g. <code>Brand/Ora_Dark</code>) is matched to a variable, with the section frame name (e.g. <code>Colors · Light</code>) picking the collection and mode.</p>
+      <ul style="margin: 6px 0 0 16px; padding: 0;">
+        <li>If the rectangle's fill is a <strong>static color</strong>, that color is written to the matched variable.</li>
+        <li>If the rectangle's fill is <strong>bound to a variable</strong>, the matched variable is set as an <strong>alias</strong> to that bound variable.</li>
+      </ul>
+    </div>
+  </div>
+  <footer>
+    <div class="actions">
+      <span class="selected-count" id="update-status"></span>
+      <button class="ghost" id="cancel-update">Close</button>
+      <button class="primary" id="run-update">Scan & update</button>
+    </div>
+  </footer>
+</section>
+
+<section class="panel" data-tab="ramp">
+  <div class="update-body">
+    <p>Generate a 6-step tint ramp from a base color, lightened toward white. <code>05</code> is the base; <code>00</code> is the lightest.</p>
+    <div class="settings">
+      <div class="field" style="grid-column: 1 / -1;">
+        <label for="light-hex">Light base (05)</label>
+        <div class="swatch-row">
+          <button type="button" id="light-swatch" class="ramp-swatch" aria-label="Open light picker"></button>
+          <input type="text" id="light-hex" value="#74A90B" placeholder="empty = skip" />
+          <button type="button" id="light-eyedropper" class="eyedropper" title="Pick from canvas">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.5 1.5l4 4-2 2-4-4z"/>
+              <path d="M8.5 3.5L3 9v3.5h3.5L12 7"/>
+              <path d="M2 14.5l1-1"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="field" style="grid-column: 1 / -1;">
+        <label for="dark-hex">Dark base (06)</label>
+        <div class="swatch-row">
+          <button type="button" id="dark-swatch" class="ramp-swatch" aria-label="Open dark picker"></button>
+          <input type="text" id="dark-hex" value="" placeholder="empty = skip" />
+          <button type="button" id="dark-eyedropper" class="eyedropper" title="Pick from canvas">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.5 1.5l4 4-2 2-4-4z"/>
+              <path d="M8.5 3.5L3 9v3.5h3.5L12 7"/>
+              <path d="M2 14.5l1-1"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="field" style="grid-column: 1 / -1;">
+        <label for="ramp-source-var">Or pick from existing variable</label>
+        <select id="ramp-source-var"><option value="">— None —</option></select>
+      </div>
+      <div class="field">
+        <label for="ramp-collection">Target collection</label>
+        <select id="ramp-collection"></select>
+      </div>
+      <div class="field">
+        <label for="ramp-prefix">Group prefix</label>
+        <select id="ramp-prefix-existing" style="margin-bottom: 4px;">
+          <option value="">— Pick existing or type below —</option>
+        </select>
+        <input type="text" id="ramp-prefix" value="Imported/Color" placeholder="Type a new prefix" autocomplete="off" />
+      </div>
+    </div>
+    <div class="settings" style="margin-top: 6px;">
+      <div class="field">
+        <label for="light-intensity">Light intensity: <span id="light-intensity-value">50</span>%</label>
+        <input type="range" id="light-intensity" min="0" max="100" value="50" />
+      </div>
+      <div class="field">
+        <label for="dark-intensity">Dark intensity: <span id="dark-intensity-value">50</span>%</label>
+        <input type="range" id="dark-intensity" min="0" max="100" value="50" />
+      </div>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="opacity-ramp" /> Also create opacity ramp</label>
+      <label><input type="checkbox" id="boost-opacity-vibrancy" /> Boost opacity vibrancy to 100%</label>
+    </div>
+    <div id="ramp-preview" class="hint" style="display:flex; flex-direction:column; gap:4px; padding:8px;"></div>
+    <div class="hint">
+      Creates <code>&lt;prefix&gt;/000</code> through <code>&lt;prefix&gt;/1000</code> in the target collection (with <code>500 (Light)</code> and <code>500 (Dark)</code> in the middle). When the opacity ramp is enabled, opaque colors move into a <code>&lt;prefix&gt;/Opaque</code> group and opacity colors into <code>&lt;prefix&gt;/Opacity</code>; existing variables are renamed in place so aliases keep working.
+    </div>
+  </div>
+  <footer>
+    <div class="actions">
+      <span class="selected-count" id="ramp-status"></span>
+      <button class="ghost" id="cancel-ramp">Close</button>
+      <button class="primary" id="run-ramp">Generate ramp</button>
+    </div>
+  </footer>
+</section>
+
+<section class="panel" data-tab="batch">
+  <div class="update-body">
+    <p>Read a Color Palette frame from the canvas and generate a full ramp for each swatch in one go. Select the palette frame in Figma first, then click Read.</p>
+    <div class="settings">
+      <div class="field" style="grid-column: 1 / -1;">
+        <button type="button" class="ghost" id="batch-read">Read / reload palette from selection</button>
+      </div>
+    </div>
+    <div id="batch-items" class="hint" style="display:none; flex-direction:column; gap:4px; padding:8px; max-height:480px; overflow:auto;"></div>
+    <div class="settings" style="margin-top: 6px;">
+      <div class="field">
+        <label for="batch-collection">Target collection</label>
+        <select id="batch-collection"></select>
+      </div>
+    </div>
+    <div class="settings" style="margin-top: 6px;">
+      <div class="field">
+        <label for="batch-light-intensity">Light intensity: <span id="batch-light-intensity-value">50</span>%</label>
+        <input type="range" id="batch-light-intensity" min="0" max="100" value="50" />
+      </div>
+      <div class="field">
+        <label for="batch-dark-intensity">Dark intensity: <span id="batch-dark-intensity-value">50</span>%</label>
+        <input type="range" id="batch-dark-intensity" min="0" max="100" value="50" />
+      </div>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="batch-opacity-ramp" /> Also create opacity ramp</label>
+      <label><input type="checkbox" id="batch-boost-vibrancy" /> Boost opacity vibrancy to 100%</label>
+    </div>
+    <div class="hint">
+      For each detected swatch (e.g. <code>WeatherColors/Indigo</code>), the same generator runs as Generate ramp — producing <code>&lt;swatch&gt;/000…1000</code> (or <code>&lt;swatch&gt;/Opaque/…</code> + <code>&lt;swatch&gt;/Opacity/…</code> with opacity on). Existing variables are renamed in place so aliases keep working.
+    </div>
+  </div>
+  <footer>
+    <div class="actions">
+      <span class="selected-count" id="batch-status"></span>
+      <button class="ghost" id="cancel-batch">Close</button>
+      <button class="primary" id="run-batch" disabled>Generate ramps</button>
+    </div>
+  </footer>
+</section>
+
+<section class="panel" data-tab="sort">
+  <div class="update-body">
+    <p>Sort the children of a variable group alphabetically by name.</p>
+    <div class="settings">
+      <div class="field">
+        <label for="sort-collection">Collection</label>
+        <select id="sort-collection"></select>
+      </div>
+      <div class="field">
+        <label for="sort-group">Group</label>
+        <select id="sort-group"><option value="">— Pick a group —</option></select>
+      </div>
+      <div class="field" style="grid-column: 1 / -1;">
+        <label for="sort-direction">Order</label>
+        <select id="sort-direction">
+          <option value="asc">Ascending (A → Z, 00 → 11)</option>
+          <option value="desc">Descending (Z → A, 11 → 00)</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings" style="margin-top: 6px;">
+      <div class="field" style="grid-column: 1 / -1;">
+        <label for="sort-scope">Scope</label>
+        <select id="sort-scope">
+          <option value="all">All descendants — sort everything under the group</option>
+          <option value="leaves">Lowest children only — sort within each leaf folder, keep folder order</option>
+          <option value="direct">Direct children only — no nested sub-folders</option>
+        </select>
+      </div>
+    </div>
+    <div class="hint">
+      All variables under the chosen group prefix are deleted and recreated in alphabetical order. Names, descriptions, scopes, and values for every mode are preserved. Aliases that point inside the same group get re-mapped automatically.
+      <p style="margin-top: 8px;"><strong>Heads up:</strong> bindings from rectangles to these variables will break (Figma changes the variable IDs on recreation). Use the <strong>Bindings</strong> tab → <strong>Connect</strong> on your palette afterward to restore them by name.</p>
+    </div>
+  </div>
+  <footer>
+    <div class="actions">
+      <span class="selected-count" id="sort-status"></span>
+      <button class="ghost" id="cancel-sort">Close</button>
+      <button class="primary" id="run-sort">Sort group</button>
+    </div>
+  </footer>
+</section>
+
+<section class="panel" data-tab="calc">
+  <div class="update-body">
+    <p>Reverse-solve a ramp's base color from any known step. Pick which step you have, paste its hex, and the calculator works backwards using the same intensity curves as Generate ramp.</p>
+    <div class="settings">
+      <div class="field" style="grid-column: 1 / -1;">
+        <label for="calc-hex">Known step's color</label>
+        <div class="swatch-row">
+          <button type="button" id="calc-swatch" class="ramp-swatch" aria-label="Color preview"></button>
+          <input type="text" id="calc-hex" value="#FFC83F" placeholder="#XXXXXX" autocomplete="off" />
+          <button type="button" id="calc-eyedropper" class="eyedropper" title="Pick from selected node's fill">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.5 1.5l4 4-2 2-4-4z"/>
+              <path d="M8.5 3.5L3 9v3.5h3.5L12 7"/>
+              <path d="M2 14.5l1-1"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="calc-step">Step</label>
+        <select id="calc-step">
+          <option value="0">00 (lightest)</option>
+          <option value="1">01</option>
+          <option value="2">02</option>
+          <option value="3">03</option>
+          <option value="4" selected>04</option>
+          <option value="5">05 (light base)</option>
+          <option value="6">06 (dark base)</option>
+          <option value="7">07</option>
+          <option value="8">08</option>
+          <option value="9">09</option>
+          <option value="10">10</option>
+          <option value="11">11 (darkest)</option>
+        </select>
+      </div>
+      <div class="field"></div>
+      <div class="field">
+        <label for="calc-light-intensity">Light intensity: <span id="calc-light-intensity-value">50</span>%</label>
+        <input type="range" id="calc-light-intensity" min="0" max="100" value="50" />
+      </div>
+      <div class="field">
+        <label for="calc-dark-intensity">Dark intensity: <span id="calc-dark-intensity-value">50</span>%</label>
+        <input type="range" id="calc-dark-intensity" min="0" max="100" value="50" />
+      </div>
+    </div>
+    <div id="calc-result" class="hint" style="display:flex; flex-direction:column; gap:4px; padding:8px;"></div>
+  </div>
+  <footer>
+    <div class="actions">
+      <span class="selected-count" id="calc-status"></span>
+      <button class="ghost" id="cancel-calc">Close</button>
+    </div>
+  </footer>
+</section>
+
+<section class="panel" data-tab="reconnect">
+  <div class="update-body">
+    <p>Find broken variable connections in the current selection and rebind them to active variables matching by name.</p>
+    <div class="settings">
+      <div class="field" style="grid-column: 1 / -1;">
+        <label for="reconnect-search">Search filter (optional)</label>
+        <input type="text" id="reconnect-search" placeholder="e.g. Imported/Blue/" />
+      </div>
+    </div>
+    <div class="hint">
+      Walks every fill and stroke in the selection. For each binding, looks up the bound variable's name (falling back to the node's name when the variable is missing), then finds an active variable with the same name and rebinds. Bindings already pointing at the right variable are left alone.
+      <p style="margin-top: 8px;">Provide a search fragment to limit the scope (case-insensitive substring match against the variable name); leave it blank to fix every binding it can.</p>
+    </div>
+  </div>
+  <footer>
+    <div class="actions">
+      <span class="selected-count" id="reconnect-status"></span>
+      <button class="ghost" id="cancel-reconnect">Close</button>
+      <button class="primary" id="run-reconnect">Reconnect</button>
+    </div>
+  </footer>
+</section>
+
+<section class="panel" data-tab="bindings">
+  <div class="update-body">
+    <p>Connect or disconnect the variable bindings on swatch rectangles in the selected palette(s).</p>
+    <div class="hint">
+      <strong>Connect</strong> binds each swatch's fill to the color variable matching its name (e.g. <code>Brand/Ora_Dark</code>). The section frame name determines which collection to look in; falls back to a global name search.
+      <p style="margin-top: 8px;"><strong>Disconnect</strong> removes the variable binding from every fill, baking in the currently displayed color so the visual stays the same.</p>
+    </div>
+  </div>
+  <footer>
+    <div class="actions">
+      <span class="selected-count" id="bindings-status"></span>
+      <button class="ghost" id="run-disconnect">Disconnect</button>
+      <button class="primary" id="run-connect">Connect</button>
+    </div>
+  </footer>
+</section>
+
+<div class="cp-popover" id="cp-popover">
+  <div class="cp-sv" id="cp-sv"><div class="cp-sv-marker" id="cp-sv-marker"></div></div>
+  <div class="cp-hue" id="cp-hue"><div class="cp-hue-marker" id="cp-hue-marker"></div></div>
+  <div class="cp-row">
+    <div class="cp-preview" id="cp-preview"></div>
+    <input type="text" id="cp-hex" />
+  </div>
+</div>
+
+<script>
+  const state = {
+    collections: [],
+    selectedMode: {},
+    selected: new Set(),
+    collapsed: new Set(),
+    collapsedFolders: new Set(),
+    filter: "",
+  };
+
+  // Ramp generator
+  const RAMP_T_LIGHT = [0.65, 0.57, 0.46, 0.34, 0.19, 0.00];
+  const RAMP_T_DARK  = [1.000, 0.785, 0.616, 0.483, 0.380, 0.298];
+  const OPACITY_LIGHT = [0.34, 0.44, 0.54, 0.66, 0.81, 1.00];
+  const OPACITY_DARK  = [1.00, 0.78, 0.62, 0.48, 0.38, 0.30];
+  const lightSwatch = document.getElementById("light-swatch");
+  const lightHex = document.getElementById("light-hex");
+  const darkSwatch = document.getElementById("dark-swatch");
+  const darkHex = document.getElementById("dark-hex");
+  const rampSourceVar = document.getElementById("ramp-source-var");
+  const rampCollection = document.getElementById("ramp-collection");
+  const rampPrefix = document.getElementById("ramp-prefix");
+  const rampPreview = document.getElementById("ramp-preview");
+  const rampStatus = document.getElementById("ramp-status");
+  const runRampBtn = document.getElementById("run-ramp");
+  const opacityRampToggle = document.getElementById("opacity-ramp");
+  const boostOpacityVibrancyToggle = document.getElementById("boost-opacity-vibrancy");
+  let cpTarget = "light";
+
+  // Step index (0..11) → human-friendly step name. Light=0..5, Dark=6..11.
+  const RAMP_STEP_NAMES = [
+    "000", "100", "200", "300", "400", "500 (Light)",
+    "500 (Dark)", "600", "700", "800", "900", "1000",
+  ];
+
+  function buildTree(variables) {
+    const root = { name: "", path: "", folders: new Map(), vars: [] };
+    for (const v of variables) {
+      const parts = v.name.split("/");
+      let node = root;
+      for (let i = 0; i < parts.length - 1; i++) {
+        const seg = parts[i];
+        if (!node.folders.has(seg)) {
+          const path = parts.slice(0, i + 1).join("/");
+          node.folders.set(seg, { name: seg, path, folders: new Map(), vars: [] });
+        }
+        node = node.folders.get(seg);
+      }
+      node.vars.push(v);
+    }
+    return root;
+  }
+
+  function collectDescendants(node, out) {
+    for (const v of node.vars) out.push(v);
+    for (const f of node.folders.values()) collectDescendants(f, out);
+  }
+
+  function renderVarRow(v, c, modeId, key, parentEl) {
+    const isPair = modeId === "__pair__";
+    const lightMode = isPair ? c.modes.find((m) => m.name.toLowerCase() === "light") : null;
+    const darkMode = isPair ? c.modes.find((m) => m.name.toLowerCase() === "dark") : null;
+    const lhex = lightMode ? v.valuesByMode[lightMode.modeId] : null;
+    const dhex = darkMode ? v.valuesByMode[darkMode.modeId] : null;
+    const hex = isPair ? lhex : v.valuesByMode[modeId];
+
+    const row = document.createElement("label");
+    row.className = "var-row";
+
+    const k = key(v.id);
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = state.selected.has(k);
+    cb.onchange = () => {
+      if (cb.checked) state.selected.add(k);
+      else state.selected.delete(k);
+      render();
+    };
+
+    const sw = document.createElement("div");
+    sw.className = "swatch";
+    if (isPair) {
+      sw.style.display = "flex";
+      sw.style.overflow = "hidden";
+      const left = document.createElement("div");
+      left.style.flex = "1";
+      if (lhex) left.style.background = lhex;
+      const right = document.createElement("div");
+      right.style.flex = "1";
+      if (dhex) right.style.background = dhex;
+      sw.append(left, right);
+    } else {
+      const inner = document.createElement("div");
+      inner.className = "swatch-inner";
+      if (hex) inner.style.background = hex;
+      sw.appendChild(inner);
+    }
+
+    const nm = document.createElement("span");
+    nm.className = "var-name";
+    const parts = v.name.split("/");
+    nm.textContent = parts[parts.length - 1];
+
+    const hx = document.createElement("span");
+    hx.className = "var-hex";
+    hx.textContent = isPair
+      ? (lhex ? lhex.toUpperCase() : "—") + " / " + (dhex ? dhex.toUpperCase() : "—")
+      : (hex ? hex.toUpperCase() : "—");
+
+    row.append(cb, sw, nm, hx);
+    parentEl.appendChild(row);
+  }
+
+  function renderNode(node, c, modeId, key, parentEl, isRoot) {
+    const folders = Array.from(node.folders.values());
+    folders.sort((a, b) => a.name.localeCompare(b.name));
+
+    for (const folder of folders) {
+      const allDesc = [];
+      collectDescendants(folder, allDesc);
+      const allKeys = allDesc.map((v) => key(v.id));
+      const allSelected = allKeys.length > 0 && allKeys.every((k) => state.selected.has(k));
+      const folderKey = c.id + "::folder::" + folder.path;
+      const isCollapsed = state.collapsedFolders.has(folderKey);
+
+      const folderEl = document.createElement("div");
+      folderEl.className = "folder" + (isCollapsed ? " collapsed" : "");
+
+      const header = document.createElement("div");
+      header.className = "folder-header";
+      header.innerHTML =
+        '<svg class="folder-caret" viewBox="0 0 10 10"><path d="M2 3l3 4 3-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>' +
+        '<span class="folder-name"></span>' +
+        '<span class="folder-count"></span>';
+      header.querySelector(".folder-name").textContent = folder.name;
+      header.querySelector(".folder-count").textContent = allDesc.length;
+      header.onclick = (e) => {
+        if (e.target.tagName === "BUTTON" || e.target.tagName === "INPUT") return;
+        if (isCollapsed) state.collapsedFolders.delete(folderKey);
+        else state.collapsedFolders.add(folderKey);
+        render();
+      };
+
+      const toggleBtn = document.createElement("button");
+      toggleBtn.className = "col-action";
+      toggleBtn.textContent = allSelected ? "Clear" : "Select all";
+      toggleBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (allSelected) for (const k of allKeys) state.selected.delete(k);
+        else for (const k of allKeys) state.selected.add(k);
+        render();
+      };
+      header.appendChild(toggleBtn);
+
+      folderEl.appendChild(header);
+
+      const children = document.createElement("div");
+      children.className = "folder-children";
+      renderNode(folder, c, modeId, key, children, false);
+      folderEl.appendChild(children);
+
+      parentEl.appendChild(folderEl);
+    }
+
+    const vars = node.vars.slice().sort((a, b) => a.name.localeCompare(b.name));
+    for (const v of vars) renderVarRow(v, c, modeId, key, parentEl);
+  }
+
+  const main = document.getElementById("main");
+  const empty = document.getElementById("empty");
+  const countEl = document.getElementById("count");
+  const createBtn = document.getElementById("create");
+  const search = document.getElementById("search");
+
+  parent.postMessage({ pluginMessage: { type: "load" } }, "*");
+
+  function applySettings(s) {
+    if (!s) return;
+    if (s.title !== undefined) document.getElementById("title").value = s.title;
+    if (s.columns !== undefined) document.getElementById("columns").value = s.columns;
+    if (s.swatchSize !== undefined) document.getElementById("size").value = s.swatchSize;
+    if (s.gap !== undefined) document.getElementById("gap").value = s.gap;
+    if (s.includeName !== undefined) document.getElementById("incl-name").checked = s.includeName;
+    if (s.bindVariable !== undefined) document.getElementById("bind-var").checked = s.bindVariable;
+    if (s.bindAlias !== undefined) document.getElementById("bind-alias").checked = s.bindAlias;
+    if (s.splitByGroup !== undefined) document.getElementById("split-group").checked = s.splitByGroup;
+    if (s.singleRow !== undefined) document.getElementById("single-row").checked = s.singleRow;
+    if (s.lightHex !== undefined) {
+      const norm = normalizeHex(s.lightHex);
+      const inp = document.getElementById("light-hex");
+      const sw = document.getElementById("light-swatch");
+      if (norm) { inp.value = norm; if (sw) sw.style.background = norm; }
+      else { inp.value = ""; if (sw) sw.style.background = "transparent"; }
+    }
+    if (s.darkHex !== undefined) {
+      const norm = normalizeHex(s.darkHex);
+      const inp = document.getElementById("dark-hex");
+      const sw = document.getElementById("dark-swatch");
+      if (norm) { inp.value = norm; if (sw) sw.style.background = norm; }
+      else { inp.value = ""; if (sw) sw.style.background = "transparent"; }
+    }
+    if (s.rampPrefix !== undefined) document.getElementById("ramp-prefix").value = s.rampPrefix;
+    if (s.opacityRamp !== undefined) document.getElementById("opacity-ramp").checked = !!s.opacityRamp;
+    if (s.boostOpacityVibrancy !== undefined) document.getElementById("boost-opacity-vibrancy").checked = !!s.boostOpacityVibrancy;
+    // Batch tab settings
+    if (s.batchCollectionId !== undefined) state.pendingBatchCollectionId = s.batchCollectionId;
+    if (s.batchLightIntensity !== undefined) {
+      const slider = document.getElementById("batch-light-intensity");
+      slider.value = s.batchLightIntensity;
+      document.getElementById("batch-light-intensity-value").textContent = s.batchLightIntensity;
+    }
+    if (s.batchDarkIntensity !== undefined) {
+      const slider = document.getElementById("batch-dark-intensity");
+      slider.value = s.batchDarkIntensity;
+      document.getElementById("batch-dark-intensity-value").textContent = s.batchDarkIntensity;
+    }
+    if (s.batchOpacityRamp !== undefined) document.getElementById("batch-opacity-ramp").checked = !!s.batchOpacityRamp;
+    if (s.batchBoostVibrancy !== undefined) document.getElementById("batch-boost-vibrancy").checked = !!s.batchBoostVibrancy;
+    // The ramp-collection <option>s are populated AFTER applySettings runs
+    // (see the "collections" message handler), so stash the saved id and let
+    // populateRampCollections() apply it once the dropdown exists.
+    if (s.rampCollectionId !== undefined) state.pendingRampCollectionId = s.rampCollectionId;
+    if (s.lightIntensity !== undefined) {
+      document.getElementById("light-intensity").value = s.lightIntensity;
+      document.getElementById("light-intensity-value").textContent = s.lightIntensity;
+    }
+    if (s.darkIntensity !== undefined) {
+      document.getElementById("dark-intensity").value = s.darkIntensity;
+      document.getElementById("dark-intensity-value").textContent = s.darkIntensity;
+    }
+  }
+
+  function saveSettings() {
+    const settings = {
+      title: document.getElementById("title").value.trim(),
+      columns: parseInt(document.getElementById("columns").value, 10) || 6,
+      swatchSize: parseInt(document.getElementById("size").value, 10) || 120,
+      gap: parseInt(document.getElementById("gap").value, 10) || 12,
+      includeName: document.getElementById("incl-name").checked,
+      bindVariable: document.getElementById("bind-var").checked,
+      bindAlias: document.getElementById("bind-alias").checked,
+      splitByGroup: document.getElementById("split-group").checked,
+      singleRow: document.getElementById("single-row").checked,
+      lightHex: document.getElementById("light-hex").value,
+      darkHex: document.getElementById("dark-hex").value,
+      rampPrefix: document.getElementById("ramp-prefix").value.trim() || "Imported/Color",
+      rampCollectionId: rampCollection.value || "",
+      opacityRamp: document.getElementById("opacity-ramp").checked,
+      boostOpacityVibrancy: document.getElementById("boost-opacity-vibrancy").checked,
+      batchCollectionId: document.getElementById("batch-collection").value || "",
+      batchLightIntensity: parseInt(document.getElementById("batch-light-intensity").value, 10) || 50,
+      batchDarkIntensity: parseInt(document.getElementById("batch-dark-intensity").value, 10) || 50,
+      batchOpacityRamp: document.getElementById("batch-opacity-ramp").checked,
+      batchBoostVibrancy: document.getElementById("batch-boost-vibrancy").checked,
+      lightIntensity: parseInt(document.getElementById("light-intensity").value, 10) || 50,
+      darkIntensity: parseInt(document.getElementById("dark-intensity").value, 10) || 50,
+    };
+    parent.postMessage({ pluginMessage: { type: "save_settings", settings: settings } }, "*");
+  }
+
+  ["title", "columns", "size", "gap", "incl-name", "bind-var", "bind-alias", "split-group", "single-row"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", saveSettings);
+  });
+
+  window.onmessage = (event) => {
+    const msg = event.data.pluginMessage;
+    if (!msg) return;
+    if (msg.type === "collections") {
+      state.collections = msg.collections;
+      for (const c of state.collections) {
+        if (state.selectedMode[c.id] === undefined) {
+          state.selectedMode[c.id] = c.defaultModeId || (c.modes[0] && c.modes[0].modeId);
+        }
+      }
+      if (msg.settings) applySettings(msg.settings);
+      populateRampCollections();
+      populateRampVariableSelect();
+      populateSortCollections();
+      populateBatchCollections();
+      renderRampPreview();
+      render();
+    } else if (msg.type === "pick_result") {
+      const norm = msg.hex ? normalizeHex(msg.hex) : null;
+      if (msg.target === "calc") {
+        if (!norm) {
+          calcStatus.textContent = "Select a node with a solid fill first";
+          return;
+        }
+        calcHex.value = norm;
+        renderCalcResult();
+        return;
+      }
+      if (!norm) {
+        rampStatus.textContent = "Select a node with a solid fill first";
+        return;
+      }
+      if (msg.target === "dark") {
+        darkHex.value = norm;
+        darkSwatch.style.background = norm;
+      } else {
+        lightHex.value = norm;
+        lightSwatch.style.background = norm;
+      }
+      rampSourceVar.value = "";
+      renderRampPreview();
+      saveSettings();
+      rampStatus.textContent = "Picked " + norm;
+    } else if (msg.type === "ramp_result") {
+      runRampBtn.disabled = false;
+      const r = msg.result;
+      rampStatus.textContent = "Created " + r.created + (r.overwritten ? ", overwrote " + r.overwritten : "");
+      if (msg.collections) {
+        state.collections = msg.collections;
+        populateRampCollections();
+        populateRampVariableSelect();
+        populateSortCollections();
+        populateBatchCollections();
+        render();
+      }
+    } else if (msg.type === "batch_palette_result") {
+      if (msg.error) {
+        batchItems = [];
+        renderBatchItems();
+        runBatchBtn.disabled = true;
+        batchStatus.textContent = msg.error;
+      } else {
+        batchItems = msg.items || [];
+        renderBatchItems();
+        runBatchBtn.disabled = batchItems.length === 0;
+        batchStatus.textContent = "Detected " + batchItems.length + " color" + (batchItems.length === 1 ? "" : "s");
+      }
+    } else if (msg.type === "batch_ramp_result") {
+      runBatchBtn.disabled = false;
+      batchStatus.textContent =
+        "Generated " + msg.created + " variable" + (msg.created === 1 ? "" : "s") +
+        " across " + msg.processed + "/" + msg.total + " color" + (msg.total === 1 ? "" : "s") +
+        (msg.overwritten ? " (" + msg.overwritten + " overwritten)" : "");
+      if (msg.collections) {
+        state.collections = msg.collections;
+        populateRampCollections();
+        populateRampVariableSelect();
+        populateSortCollections();
+        populateBatchCollections();
+        render();
+      }
+    } else if (msg.type === "reconnect_result") {
+      runReconnectBtn.disabled = false;
+      const r = msg.result;
+      const parts = ["Reconnected " + r.reconnected];
+      if (r.missing) parts.push(r.missing + " missing");
+      if (r.skipped) parts.push(r.skipped + " skipped");
+      reconnectStatus.textContent = parts.join(", ");
+    } else if (msg.type === "sort_result") {
+      runSortBtn.disabled = false;
+      const r = msg.result;
+      sortStatus.textContent = r.sorted ? ("Sorted " + r.sorted + " variables") : "Nothing to sort";
+      if (msg.collections) {
+        state.collections = msg.collections;
+        populateRampCollections();
+        populateRampVariableSelect();
+        populateSortCollections();
+        render();
+      }
+    } else if (msg.type === "update_result") {
+      const r = msg.result;
+      const status = document.getElementById("update-status");
+      const btn = document.getElementById("run-update");
+      btn.disabled = false;
+      const summary = [];
+      if (r.updated) summary.push(r.updated + " color" + (r.updated === 1 ? "" : "s"));
+      if (r.aliased) summary.push(r.aliased + " alias" + (r.aliased === 1 ? "" : "es"));
+      if (!summary.length) summary.push("0 updated");
+      const skips = [];
+      if (r.skippedNoMatch) skips.push(r.skippedNoMatch + " unmatched");
+      if (r.skippedSelf) skips.push(r.skippedSelf + " self-alias");
+      if (r.skippedNoFill) skips.push(r.skippedNoFill + " no fill");
+      status.textContent = "Updated: " + summary.join(", ") + (skips.length ? " (" + skips.join(", ") + " skipped)" : "");
+    } else if (msg.type === "bindings_result") {
+      const r = msg.result;
+      document.getElementById("run-connect").disabled = false;
+      document.getElementById("run-disconnect").disabled = false;
+      const status = document.getElementById("bindings-status");
+      if (r.connected !== undefined) {
+        status.textContent = "Connected " + r.connected + (r.skipped ? " (" + r.skipped + " unmatched)" : "");
+      } else if (r.disconnected !== undefined) {
+        status.textContent = "Disconnected " + r.disconnected;
+      }
+    } else if (msg.type === "error") {
+      document.getElementById("run-update").disabled = false;
+      document.getElementById("run-connect").disabled = false;
+      document.getElementById("run-disconnect").disabled = false;
+    }
+  };
+
+  function render() {
+    if (!state.collections.length) {
+      empty.textContent = "No color variables found in this file.";
+      empty.classList.remove("hidden");
+      main.querySelectorAll(".collection").forEach((n) => n.remove());
+      return;
+    }
+    empty.classList.add("hidden");
+    main.innerHTML = "";
+
+    const filter = state.filter.toLowerCase();
+
+    for (const c of state.collections) {
+      const visibleVars = c.variables.filter((v) =>
+        !filter || v.name.toLowerCase().includes(filter)
+      );
+      if (filter && !visibleVars.length) continue;
+
+      const wrap = document.createElement("div");
+      wrap.className = "collection";
+      if (state.collapsed.has(c.id)) wrap.classList.add("collapsed");
+
+      const header = document.createElement("div");
+      header.className = "collection-header";
+      header.innerHTML =
+        '<svg class="caret" viewBox="0 0 10 10"><path d="M2 3l3 4 3-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>' +
+        '<span class="name"></span>' +
+        '<span class="count"></span>';
+      header.querySelector(".name").textContent = c.name;
+      header.querySelector(".count").textContent = visibleVars.length + " colors";
+
+      const key = (id) => c.id + "::" + id;
+      const allSelected = visibleVars.length > 0 && visibleVars.every((v) => state.selected.has(key(v.id)));
+      const toggleBtn = document.createElement("button");
+      toggleBtn.className = "col-action";
+      toggleBtn.textContent = allSelected ? "Clear" : "Select all";
+      toggleBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (allSelected) {
+          for (const v of visibleVars) state.selected.delete(key(v.id));
+        } else {
+          for (const v of visibleVars) state.selected.add(key(v.id));
+        }
+        render();
+      };
+      header.appendChild(toggleBtn);
+
+      if (c.modes.length > 1) {
+        const select = document.createElement("select");
+        select.className = "mode-select";
+        for (const m of c.modes) {
+          const opt = document.createElement("option");
+          opt.value = m.modeId;
+          opt.textContent = m.name;
+          if (state.selectedMode[c.id] === m.modeId) opt.selected = true;
+          select.appendChild(opt);
+        }
+        const hasLight = c.modes.some((m) => m.name.toLowerCase() === "light");
+        const hasDark = c.modes.some((m) => m.name.toLowerCase() === "dark");
+        if (hasLight && hasDark) {
+          const opt = document.createElement("option");
+          opt.value = "__pair__";
+          opt.textContent = "Light & Dark";
+          if (state.selectedMode[c.id] === "__pair__") opt.selected = true;
+          select.appendChild(opt);
+        }
+        select.onclick = (e) => e.stopPropagation();
+        select.onchange = (e) => {
+          state.selectedMode[c.id] = e.target.value;
+          render();
+        };
+        header.appendChild(select);
+      }
+
+      header.onclick = () => {
+        if (state.collapsed.has(c.id)) state.collapsed.delete(c.id);
+        else state.collapsed.add(c.id);
+        render();
+      };
+      wrap.appendChild(header);
+
+      const list = document.createElement("div");
+      list.className = "var-list";
+
+      const modeId = state.selectedMode[c.id];
+      const tree = buildTree(visibleVars);
+      renderNode(tree, c, modeId, key, list, true);
+
+      wrap.appendChild(list);
+      main.appendChild(wrap);
+    }
+
+    updateCount();
+  }
+
+  function updateCount() {
+    const n = state.selected.size;
+    countEl.textContent = n + " selected";
+    createBtn.disabled = n === 0;
+  }
+
+  search.oninput = (e) => {
+    state.filter = e.target.value;
+    render();
+  };
+
+  document.getElementById("select-all").onclick = () => {
+    const filter = state.filter.toLowerCase();
+    for (const c of state.collections) {
+      for (const v of c.variables) {
+        if (!filter || v.name.toLowerCase().includes(filter)) {
+          state.selected.add(c.id + "::" + v.id);
+        }
+      }
+    }
+    render();
+  };
+
+  document.getElementById("select-none").onclick = () => {
+    state.selected.clear();
+    render();
+  };
+
+  document.getElementById("expand-all").onclick = () => {
+    state.collapsed.clear();
+    render();
+  };
+
+  document.getElementById("collapse-all").onclick = () => {
+    for (const c of state.collections) state.collapsed.add(c.id);
+    render();
+  };
+
+  document.getElementById("cancel").onclick = () => {
+    parent.postMessage({ pluginMessage: { type: "close" } }, "*");
+  };
+  document.getElementById("cancel-update").onclick = () => {
+    parent.postMessage({ pluginMessage: { type: "close" } }, "*");
+  };
+  document.getElementById("cancel-ramp").onclick = () => {
+    parent.postMessage({ pluginMessage: { type: "close" } }, "*");
+  };
+  document.getElementById("cancel-sort").onclick = () => {
+    parent.postMessage({ pluginMessage: { type: "close" } }, "*");
+  };
+  document.getElementById("cancel-reconnect").onclick = () => {
+    parent.postMessage({ pluginMessage: { type: "close" } }, "*");
+  };
+  document.getElementById("cancel-calc").onclick = () => {
+    parent.postMessage({ pluginMessage: { type: "close" } }, "*");
+  };
+
+  // Calculator
+  const calcHex = document.getElementById("calc-hex");
+  const calcSwatch = document.getElementById("calc-swatch");
+  const calcStep = document.getElementById("calc-step");
+  const calcLight = document.getElementById("calc-light-intensity");
+  const calcLightValue = document.getElementById("calc-light-intensity-value");
+  const calcDark = document.getElementById("calc-dark-intensity");
+  const calcDarkValue = document.getElementById("calc-dark-intensity-value");
+  const calcResult = document.getElementById("calc-result");
+  const calcStatus = document.getElementById("calc-status");
+
+  function clamp255(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+
+  function reverseSolveBase(stepNum, rgb, lightI, darkI) {
+    if (stepNum >= 0 && stepNum <= 5) {
+      const t = tArrayFor("light", lightI)[stepNum];
+      if (t >= 0.999) return null;
+      if (t < 0.001) return { r: rgb.r, g: rgb.g, b: rgb.b };
+      return {
+        r: clamp255((rgb.r - 255 * t) / (1 - t)),
+        g: clamp255((rgb.g - 255 * t) / (1 - t)),
+        b: clamp255((rgb.b - 255 * t) / (1 - t)),
+      };
+    }
+    if (stepNum >= 6 && stepNum <= 11) {
+      const t = tArrayFor("dark", darkI)[stepNum - 6];
+      if (t < 0.001) return null;
+      if (t > 0.999) return { r: rgb.r, g: rgb.g, b: rgb.b };
+      return {
+        r: clamp255(rgb.r / t),
+        g: clamp255(rgb.g / t),
+        b: clamp255(rgb.b / t),
+      };
+    }
+    return null;
+  }
+
+  function fullRampFromBase(base, lightI, darkI) {
+    const lightT = tArrayFor("light", lightI);
+    const darkT = tArrayFor("dark", darkI);
+    const out = [];
+    for (let i = 0; i < 6; i++) {
+      out.push({
+        r: clamp255(base.r + (255 - base.r) * lightT[i]),
+        g: clamp255(base.g + (255 - base.g) * lightT[i]),
+        b: clamp255(base.b + (255 - base.b) * lightT[i]),
+      });
+    }
+    for (let i = 0; i < 6; i++) {
+      out.push({
+        r: clamp255(base.r * darkT[i]),
+        g: clamp255(base.g * darkT[i]),
+        b: clamp255(base.b * darkT[i]),
+      });
+    }
+    return out;
+  }
+
+  function renderCalcResult() {
+    calcResult.innerHTML = "";
+    const norm = normalizeHex(calcHex.value);
+    if (!norm) {
+      calcSwatch.style.background = "transparent";
+      calcStatus.textContent = "Enter a valid hex";
+      return;
+    }
+    calcSwatch.style.background = norm;
+    const rgb = hexToRgb255(norm);
+    const stepNum = parseInt(calcStep.value, 10);
+    const lightI = (parseInt(calcLight.value, 10) || 50) / 100;
+    const darkI = (parseInt(calcDark.value, 10) || 50) / 100;
+    const base = reverseSolveBase(stepNum, rgb, lightI, darkI);
+    if (!base) {
+      calcStatus.textContent = "Can't solve at this intensity";
+      return;
+    }
+    const baseHex = rgb255ToHex(base);
+    calcStatus.textContent = "Base = " + baseHex;
+
+    const heading = document.createElement("div");
+    heading.style.fontWeight = "600";
+    heading.style.marginBottom = "6px";
+    heading.textContent = "Solved base: " + baseHex;
+    calcResult.appendChild(heading);
+
+    const ramp = fullRampFromBase(base, lightI, darkI);
+    for (let i = 0; i < ramp.length; i++) {
+      const hexStr = rgb255ToHex(ramp[i]);
+      const idx = (i < 10 ? "0" : "") + i;
+      const isInputRow = i === stepNum;
+      const isAnchor = i === 5 || i === 6;
+
+      const row = document.createElement("div");
+      row.style.display = "flex";
+      row.style.alignItems = "center";
+      row.style.gap = "8px";
+      if (isInputRow) {
+        row.style.background = "var(--bg-hover)";
+        row.style.borderRadius = "4px";
+        row.style.padding = "2px 4px";
+      }
+
+      const tile = document.createElement("div");
+      tile.style.width = "40px";
+      tile.style.height = "16px";
+      tile.style.borderRadius = "3px";
+      tile.style.background = hexStr;
+      tile.style.border = "1px solid rgba(0,0,0,0.08)";
+      tile.style.flexShrink = "0";
+
+      const label = document.createElement("span");
+      label.style.fontFamily = "monospace";
+      label.style.fontSize = "11px";
+      label.style.opacity = "0.7";
+      label.textContent = hexStr;
+
+      const name = document.createElement("span");
+      name.style.marginLeft = "auto";
+      name.style.fontWeight = isAnchor ? "600" : "400";
+      name.textContent = idx + (isAnchor ? " (base)" : "") + (isInputRow ? " ← input" : "");
+
+      row.append(tile, label, name);
+      calcResult.appendChild(row);
+    }
+  }
+
+  calcHex.addEventListener("input", renderCalcResult);
+  calcStep.addEventListener("change", renderCalcResult);
+  calcLight.addEventListener("input", () => {
+    calcLightValue.textContent = calcLight.value;
+    renderCalcResult();
+  });
+  calcDark.addEventListener("input", () => {
+    calcDarkValue.textContent = calcDark.value;
+    renderCalcResult();
+  });
+
+  document.getElementById("calc-eyedropper").addEventListener("click", () => {
+    calcStatus.textContent = "Reading selection…";
+    parent.postMessage({ pluginMessage: { type: "pick_from_selection", target: "calc" } }, "*");
+  });
+
+  // Initial render
+  renderCalcResult();
+
+  const reconnectStatus = document.getElementById("reconnect-status");
+  const runReconnectBtn = document.getElementById("run-reconnect");
+  const reconnectSearch = document.getElementById("reconnect-search");
+  runReconnectBtn.onclick = () => {
+    runReconnectBtn.disabled = true;
+    reconnectStatus.textContent = "Scanning…";
+    parent.postMessage({
+      pluginMessage: {
+        type: "reconnect_bindings",
+        search: reconnectSearch.value.trim(),
+      },
+    }, "*");
+  };
+
+  const sortCollection = document.getElementById("sort-collection");
+  const sortGroup = document.getElementById("sort-group");
+  const sortStatus = document.getElementById("sort-status");
+  const runSortBtn = document.getElementById("run-sort");
+
+  function populateSortCollections() {
+    const prev = sortCollection.value;
+    sortCollection.innerHTML = "";
+    if (!state.collections.length) {
+      const opt = document.createElement("option");
+      opt.textContent = "No collections in this file";
+      opt.disabled = true;
+      sortCollection.appendChild(opt);
+      runSortBtn.disabled = true;
+      return;
+    }
+    for (const c of state.collections) {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = c.name;
+      sortCollection.appendChild(opt);
+    }
+    if (prev && state.collections.some((c) => c.id === prev)) sortCollection.value = prev;
+    populateSortGroups();
+  }
+
+  function populateSortGroups() {
+    const prev = sortGroup.value;
+    sortGroup.innerHTML = "";
+    const noneOpt = document.createElement("option");
+    noneOpt.value = "";
+    noneOpt.textContent = "— Pick a group —";
+    sortGroup.appendChild(noneOpt);
+    const c = state.collections.find((cc) => cc.id === sortCollection.value);
+    if (!c) {
+      runSortBtn.disabled = true;
+      return;
+    }
+    const paths = new Set();
+    for (const v of c.variables) {
+      const parts = v.name.split("/");
+      for (let i = 1; i < parts.length; i++) {
+        paths.add(parts.slice(0, i).join("/"));
+      }
+    }
+    const sorted = Array.from(paths).sort();
+    for (const p of sorted) {
+      const opt = document.createElement("option");
+      opt.value = p;
+      opt.textContent = p;
+      sortGroup.appendChild(opt);
+    }
+    if (prev && sorted.indexOf(prev) >= 0) sortGroup.value = prev;
+    runSortBtn.disabled = !sortGroup.value;
+  }
+
+  sortCollection.addEventListener("change", populateSortGroups);
+  sortGroup.addEventListener("change", () => {
+    runSortBtn.disabled = !sortGroup.value;
+  });
+
+  runSortBtn.onclick = () => {
+    if (!sortCollection.value || !sortGroup.value) return;
+    runSortBtn.disabled = true;
+    sortStatus.textContent = "Sorting…";
+    parent.postMessage({
+      pluginMessage: {
+        type: "sort_group",
+        collectionId: sortCollection.value,
+        groupPrefix: sortGroup.value,
+        direction: document.getElementById("sort-direction").value,
+        scope: document.getElementById("sort-scope").value,
+      },
+    }, "*");
+  };
+
+  document.querySelectorAll(".tabs button").forEach((btn) => {
+    btn.onclick = () => {
+      const target = btn.getAttribute("data-tab-btn");
+      document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.getAttribute("data-tab") === target));
+    };
+  });
+
+  const updateStatus = document.getElementById("update-status");
+  const runUpdateBtn = document.getElementById("run-update");
+  runUpdateBtn.onclick = () => {
+    runUpdateBtn.disabled = true;
+    updateStatus.textContent = "Scanning…";
+    parent.postMessage({ pluginMessage: { type: "update_from_selection" } }, "*");
+  };
+
+  const bindingsStatus = document.getElementById("bindings-status");
+  const runConnectBtn = document.getElementById("run-connect");
+  const runDisconnectBtn = document.getElementById("run-disconnect");
+  runConnectBtn.onclick = () => {
+    runConnectBtn.disabled = true;
+    runDisconnectBtn.disabled = true;
+    bindingsStatus.textContent = "Connecting…";
+    parent.postMessage({ pluginMessage: { type: "connect_bindings" } }, "*");
+  };
+  runDisconnectBtn.onclick = () => {
+    runConnectBtn.disabled = true;
+    runDisconnectBtn.disabled = true;
+    bindingsStatus.textContent = "Disconnecting…";
+    parent.postMessage({ pluginMessage: { type: "disconnect_bindings" } }, "*");
+  };
+
+  // HSV color picker popover
+  const cpPopover = document.getElementById("cp-popover");
+  const cpSv = document.getElementById("cp-sv");
+  const cpSvMarker = document.getElementById("cp-sv-marker");
+  const cpHue = document.getElementById("cp-hue");
+  const cpHueMarker = document.getElementById("cp-hue-marker");
+  const cpPreview = document.getElementById("cp-preview");
+  const cpHexInput = document.getElementById("cp-hex");
+  let cpH = 82, cpS = 0.94, cpV = 0.66;
+
+  function rgbToHsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const d = max - min;
+    let h = 0;
+    if (d !== 0) {
+      if (max === r) h = ((g - b) / d) % 6;
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+      if (h < 0) h += 360;
+    }
+    return { h: h, s: max === 0 ? 0 : d / max, v: max };
+  }
+  function hsvToRgb(h, s, v) {
+    const c = v * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = v - c;
+    let r, g, b;
+    if (h < 60) { r = c; g = x; b = 0; }
+    else if (h < 120) { r = x; g = c; b = 0; }
+    else if (h < 180) { r = 0; g = c; b = x; }
+    else if (h < 240) { r = 0; g = x; b = c; }
+    else if (h < 300) { r = x; g = 0; b = c; }
+    else { r = c; g = 0; b = x; }
+    return {
+      r: Math.round((r + m) * 255),
+      g: Math.round((g + m) * 255),
+      b: Math.round((b + m) * 255),
+    };
+  }
+  function cpUpdateSvBackground() {
+    const hueColor = "hsl(" + cpH + ", 100%, 50%)";
+    cpSv.style.background =
+      "linear-gradient(to top, #000, transparent), " +
+      "linear-gradient(to right, #fff, " + hueColor + ")";
+  }
+  function cpUpdateMarkers() {
+    cpSvMarker.style.left = (cpS * cpSv.clientWidth) + "px";
+    cpSvMarker.style.top = ((1 - cpV) * cpSv.clientHeight) + "px";
+    cpHueMarker.style.left = ((cpH / 360) * cpHue.clientWidth) + "px";
+  }
+  function cpCommit() {
+    const rgb = hsvToRgb(cpH, cpS, cpV);
+    const hex = rgb255ToHex(rgb);
+    cpPreview.style.background = hex;
+    cpHexInput.value = hex;
+    if (cpTarget === "dark") {
+      darkHex.value = hex;
+      darkSwatch.style.background = hex;
+    } else {
+      lightHex.value = hex;
+      lightSwatch.style.background = hex;
+    }
+    rampSourceVar.value = "";
+    renderRampPreview();
+    saveSettings();
+  }
+  function cpSyncFromHex(hex) {
+    const norm = normalizeHex(hex);
+    if (!norm) return false;
+    const rgb = hexToRgb255(norm);
+    const hsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+    if (hsv.s > 0) cpH = hsv.h;
+    cpS = hsv.s;
+    cpV = hsv.v;
+    cpUpdateSvBackground();
+    cpUpdateMarkers();
+    cpPreview.style.background = norm;
+    cpHexInput.value = norm;
+    return true;
+  }
+
+  function cpDragHandler(target, fn) {
+    let active = false;
+    target.addEventListener("pointerdown", (e) => {
+      active = true;
+      target.setPointerCapture(e.pointerId);
+      fn(e);
+    });
+    target.addEventListener("pointermove", (e) => { if (active) fn(e); });
+    target.addEventListener("pointerup", (e) => {
+      active = false;
+      try { target.releasePointerCapture(e.pointerId); } catch (_) {}
+    });
+    target.addEventListener("pointercancel", () => { active = false; });
+  }
+  cpDragHandler(cpSv, (e) => {
+    const rect = cpSv.getBoundingClientRect();
+    const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    const y = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    cpS = x / rect.width;
+    cpV = 1 - y / rect.height;
+    cpUpdateMarkers();
+    cpCommit();
+  });
+  cpDragHandler(cpHue, (e) => {
+    const rect = cpHue.getBoundingClientRect();
+    const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    cpH = (x / rect.width) * 360;
+    cpUpdateSvBackground();
+    cpUpdateMarkers();
+    cpCommit();
+  });
+  cpHexInput.addEventListener("change", () => {
+    if (cpSyncFromHex(cpHexInput.value)) cpCommit();
+  });
+
+  function openColorPicker(target) {
+    cpTarget = target;
+    const swatch = target === "dark" ? darkSwatch : lightSwatch;
+    const hexInput = target === "dark" ? darkHex : lightHex;
+    const seed = normalizeHex(hexInput.value) || (target === "dark" ? "#1A1A1A" : "#74A90B");
+    cpSyncFromHex(seed);
+    cpPopover.classList.add("open");
+    const rect = swatch.getBoundingClientRect();
+    const popW = 224;
+    const popH = 240;
+    let left = rect.left;
+    let top = rect.bottom + 6;
+    if (left + popW > window.innerWidth) left = Math.max(8, window.innerWidth - popW - 8);
+    if (top + popH > window.innerHeight) top = Math.max(8, rect.top - popH - 6);
+    cpPopover.style.left = left + "px";
+    cpPopover.style.top = top + "px";
+    requestAnimationFrame(cpUpdateMarkers);
+  }
+  function closeColorPicker() { cpPopover.classList.remove("open"); }
+  lightSwatch.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (cpPopover.classList.contains("open") && cpTarget === "light") closeColorPicker();
+    else openColorPicker("light");
+  });
+  darkSwatch.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (cpPopover.classList.contains("open") && cpTarget === "dark") closeColorPicker();
+    else openColorPicker("dark");
+  });
+  document.addEventListener("click", (e) => {
+    if (!cpPopover.classList.contains("open")) return;
+    if (cpPopover.contains(e.target) || lightSwatch.contains(e.target) || darkSwatch.contains(e.target)) return;
+    closeColorPicker();
+  });
+
+  function normalizeHex(s) {
+    if (!s) return null;
+    let v = s.trim().replace(/^#/, "");
+    if (v.length === 3) v = v.split("").map((c) => c + c).join("");
+    return /^[0-9A-Fa-f]{6}$/.test(v) ? "#" + v.toUpperCase() : null;
+  }
+
+  function hexToRgb255(hex) {
+    const v = hex.replace("#", "");
+    const n = parseInt(v, 16);
+    return { r: (n >> 16) & 0xff, g: (n >> 8) & 0xff, b: n & 0xff };
+  }
+
+  function rgb255ToHex(c) {
+    const to = (v) => Math.round(v).toString(16).padStart(2, "0");
+    return "#" + (to(c.r) + to(c.g) + to(c.b)).toUpperCase();
+  }
+
+  // Push the saturation of the given hex up to 100% in HSV, preserving hue
+  // and value. Used to make opacity-ramp swatches "vibrant" while leaving the
+  // opaque ramp's base color untouched.
+  function boostHexSaturation(hex) {
+    if (!hex) return hex;
+    const rgb = hexToRgb255(hex);
+    const hsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+    // If the color is achromatic (s=0), boosting saturation has nothing to
+    // anchor on — leave it alone so we don't pick a stale hue accidentally.
+    if (hsv.s === 0) return hex;
+    return rgb255ToHex(hsvToRgb(hsv.h, 1, hsv.v));
+  }
+
+  function tArrayFor(mode, intensity) {
+    // intensity is 0..1.
+    // 0   → all values collapse to the anchor (no ramp).
+    // 0.5 → default RAMP_T_LIGHT / RAMP_T_DARK.
+    // 1   → linear extremes (00 = pure white, 11 = pure black).
+    const defaults = mode === "dark" ? RAMP_T_DARK : RAMP_T_LIGHT;
+    const baseAnchor = mode === "dark" ? 1.0 : 0.0;
+    const out = [];
+    for (let i = 0; i < defaults.length; i++) {
+      const extreme = 1 - i / (defaults.length - 1); // 1.0 at i=0, 0.0 at i=last
+      const def = defaults[i];
+      let t;
+      if (intensity <= 0.5) {
+        const k = intensity / 0.5;
+        t = baseAnchor * (1 - k) + def * k;
+      } else {
+        const k = (intensity - 0.5) / 0.5;
+        t = def * (1 - k) + extreme * k;
+      }
+      out.push(t);
+    }
+    return out;
+  }
+
+  function opacityArrayFor(mode, intensity) {
+    // Same curve as tArrayFor but for alpha values.
+    // Anchor (no ramp) = 1.0 (fully opaque = base color visible).
+    // Extreme (full ramp) fades the *non-anchor* end to 0% opacity:
+    //   light: index 0 → 0.0, index 5 → 1.0
+    //   dark : index 0 → 1.0, index 5 → 0.0
+    const defaults = mode === "dark" ? OPACITY_DARK : OPACITY_LIGHT;
+    const baseAnchor = 1.0;
+    const out = [];
+    for (let i = 0; i < defaults.length; i++) {
+      const extreme = mode === "dark"
+        ? 1 - i / (defaults.length - 1)
+        : i / (defaults.length - 1);
+      const def = defaults[i];
+      let a;
+      if (intensity <= 0.5) {
+        const k = intensity / 0.5;
+        a = baseAnchor * (1 - k) + def * k;
+      } else {
+        const k = (intensity - 0.5) / 0.5;
+        a = def * (1 - k) + extreme * k;
+      }
+      // Round to whole percent to match the stored variable values
+      // (e.g. 0.4424 → 0.44).
+      out.push(Math.round(a * 100) / 100);
+    }
+    return out;
+  }
+
+  function getRampIntensities() {
+    return {
+      light: (parseInt(document.getElementById("light-intensity").value, 10) || 50) / 100,
+      dark: (parseInt(document.getElementById("dark-intensity").value, 10) || 50) / 100,
+    };
+  }
+
+  function computeRamp(baseHex, mode) {
+    const base = hexToRgb255(baseHex);
+    const intensities = getRampIntensities();
+    const t = tArrayFor(mode, mode === "dark" ? intensities.dark : intensities.light);
+    if (mode === "dark") {
+      return t.map((tv) => ({
+        r: Math.round(base.r * tv),
+        g: Math.round(base.g * tv),
+        b: Math.round(base.b * tv),
+      }));
+    }
+    return t.map((tv) => ({
+      r: Math.round(base.r + (255 - base.r) * tv),
+      g: Math.round(base.g + (255 - base.g) * tv),
+      b: Math.round(base.b + (255 - base.b) * tv),
+    }));
+  }
+
+  function renderRampPreview() {
+    rampPreview.innerHTML = "";
+    const lightHexVal = normalizeHex(lightHex.value);
+    const darkHexVal = normalizeHex(darkHex.value);
+    if (!lightHexVal && !darkHexVal) {
+      rampPreview.style.display = "none";
+      return;
+    }
+    rampPreview.style.display = "flex";
+    const prefix = (rampPrefix.value.trim()) || "Imported/Color";
+    const opacityOn = opacityRampToggle.checked;
+    const opaqueGroup = opacityOn ? prefix + "/Opaque" : prefix;
+    const opacityGroup = prefix + "/Opacity";
+
+    function appendSection(baseHex, mode) {
+      const ramp = computeRamp(baseHex, mode);
+      const indexBase = mode === "dark" ? 6 : 0;
+      for (let i = 0; i < ramp.length; i++) {
+        const hexStr = rgb255ToHex(ramp[i]);
+        const stepNum = i + indexBase;
+        const name = opaqueGroup + "/" + RAMP_STEP_NAMES[stepNum];
+
+        const row = document.createElement("div");
+        row.style.display = "flex";
+        row.style.alignItems = "center";
+        row.style.gap = "8px";
+
+        const tile = document.createElement("div");
+        tile.style.width = "40px";
+        tile.style.height = "16px";
+        tile.style.borderRadius = "3px";
+        tile.style.background = hexStr;
+        tile.style.border = "1px solid rgba(0,0,0,0.08)";
+        tile.style.flexShrink = "0";
+
+        const nameLabel = document.createElement("span");
+        nameLabel.style.marginLeft = "auto";
+        nameLabel.style.overflow = "hidden";
+        nameLabel.style.textOverflow = "ellipsis";
+        nameLabel.style.whiteSpace = "nowrap";
+        nameLabel.style.textAlign = "right";
+        nameLabel.textContent = name;
+
+        const hexLabel = document.createElement("span");
+        hexLabel.style.fontFamily = "monospace";
+        hexLabel.style.fontSize = "11px";
+        hexLabel.style.opacity = "0.7";
+        hexLabel.textContent = hexStr;
+
+        row.append(tile, hexLabel, nameLabel);
+        rampPreview.appendChild(row);
+      }
+    }
+
+    if (lightHexVal) appendSection(lightHexVal, "light");
+    if (darkHexVal) appendSection(darkHexVal, "dark");
+
+    if (opacityRampToggle.checked && (lightHexVal || darkHexVal)) {
+      const heading = document.createElement("div");
+      heading.style.marginTop = "8px";
+      heading.style.fontWeight = "600";
+      heading.style.opacity = "0.7";
+      heading.textContent = "Opacity ramp · " + opacityGroup;
+      rampPreview.appendChild(heading);
+
+      function appendOpacityRow(baseHex, opacity, stepNum) {
+        const rgb = hexToRgb255(baseHex);
+        const rgbaCss = "rgba(" + rgb.r + "," + rgb.g + "," + rgb.b + "," + opacity + ")";
+        const name = opacityGroup + "/" + RAMP_STEP_NAMES[stepNum];
+
+        const row = document.createElement("div");
+        row.style.display = "flex";
+        row.style.alignItems = "center";
+        row.style.gap = "8px";
+
+        const tile = document.createElement("div");
+        tile.style.width = "40px";
+        tile.style.height = "16px";
+        tile.style.borderRadius = "3px";
+        tile.style.flexShrink = "0";
+        tile.style.border = "1px solid rgba(0,0,0,0.08)";
+        tile.style.backgroundImage =
+          "linear-gradient(" + rgbaCss + "," + rgbaCss + "), " +
+          "linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%), " +
+          "linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%)";
+        tile.style.backgroundSize = "auto, 8px 8px, 8px 8px";
+        tile.style.backgroundPosition = "0 0, 0 0, 4px 4px";
+
+        const nameLabel = document.createElement("span");
+        nameLabel.style.marginLeft = "auto";
+        nameLabel.style.overflow = "hidden";
+        nameLabel.style.textOverflow = "ellipsis";
+        nameLabel.style.whiteSpace = "nowrap";
+        nameLabel.style.textAlign = "right";
+        nameLabel.textContent = name;
+
+        const hexLabel = document.createElement("span");
+        hexLabel.style.fontFamily = "monospace";
+        hexLabel.style.fontSize = "11px";
+        hexLabel.style.opacity = "0.7";
+        hexLabel.textContent = Math.round(opacity * 100) + "% · " + baseHex.toUpperCase();
+
+        row.append(tile, hexLabel, nameLabel);
+        rampPreview.appendChild(row);
+      }
+
+      const intensities = getRampIntensities();
+      const boost = boostOpacityVibrancyToggle.checked;
+      const lightOpacityBase = boost && lightHexVal ? boostHexSaturation(lightHexVal) : lightHexVal;
+      const darkOpacityBase = boost && darkHexVal ? boostHexSaturation(darkHexVal) : darkHexVal;
+      if (lightHexVal) {
+        const lightOpacities = opacityArrayFor("light", intensities.light);
+        for (let i = 0; i < lightOpacities.length; i++) {
+          appendOpacityRow(lightOpacityBase, lightOpacities[i], i);
+        }
+      }
+      if (darkHexVal) {
+        const darkOpacities = opacityArrayFor("dark", intensities.dark);
+        for (let i = 0; i < darkOpacities.length; i++) {
+          appendOpacityRow(darkOpacityBase, darkOpacities[i], i + 6);
+        }
+      }
+    }
+  }
+
+  function populateRampCollections() {
+    const prev = rampCollection.value;
+    rampCollection.innerHTML = "";
+    if (!state.collections.length) {
+      const opt = document.createElement("option");
+      opt.textContent = "No collections in this file";
+      opt.disabled = true;
+      rampCollection.appendChild(opt);
+      runRampBtn.disabled = true;
+      return;
+    }
+    runRampBtn.disabled = false;
+    for (const c of state.collections) {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = c.name;
+      rampCollection.appendChild(opt);
+    }
+    if (prev && state.collections.some((c) => c.id === prev)) {
+      rampCollection.value = prev;
+    } else if (
+      state.pendingRampCollectionId &&
+      state.collections.some((c) => c.id === state.pendingRampCollectionId)
+    ) {
+      // First populate after the saved settings load — restore the user's
+      // last-used Target collection. Consume the pending id so subsequent
+      // re-renders fall back to `prev` (the in-session selection) instead.
+      rampCollection.value = state.pendingRampCollectionId;
+    }
+    delete state.pendingRampCollectionId;
+    populateRampPrefixSelect();
+  }
+
+  function populateRampPrefixSelect() {
+    const select = document.getElementById("ramp-prefix-existing");
+    select.innerHTML = "";
+    const noneOpt = document.createElement("option");
+    noneOpt.value = "";
+    noneOpt.textContent = "— Pick existing or type below —";
+    select.appendChild(noneOpt);
+    const c = state.collections.find((cc) => cc.id === rampCollection.value);
+    if (!c) return;
+    const paths = new Set();
+    for (const v of c.variables) {
+      const parts = v.name.split("/");
+      for (let i = 1; i < parts.length; i++) {
+        paths.add(parts.slice(0, i).join("/"));
+      }
+    }
+    // Hide the auto-generated /Opaque and /Opacity sub-groups — those are
+    // children of a ramp prefix, not selectable prefixes themselves.
+    const sorted = Array.from(paths)
+      .filter((p) => {
+        const last = p.split("/").pop();
+        return last !== "Opaque" && last !== "Opacity";
+      })
+      .sort();
+    for (const p of sorted) {
+      const opt = document.createElement("option");
+      opt.value = p;
+      opt.textContent = p;
+      select.appendChild(opt);
+    }
+  }
+
+  function populateRampVariableSelect() {
+    const prev = rampSourceVar.value;
+    rampSourceVar.innerHTML = "";
+    const noneOpt = document.createElement("option");
+    noneOpt.value = "";
+    noneOpt.textContent = "— None —";
+    rampSourceVar.appendChild(noneOpt);
+    for (const c of state.collections) {
+      const group = document.createElement("optgroup");
+      group.label = c.name;
+      for (const v of c.variables) {
+        const opt = document.createElement("option");
+        opt.value = c.id + "::" + v.id;
+        opt.textContent = v.name;
+        const hex = v.valuesByMode[c.defaultModeId] || v.valuesByMode[Object.keys(v.valuesByMode)[0]];
+        if (hex) opt.dataset.hex = hex;
+        group.appendChild(opt);
+      }
+      if (group.children.length) rampSourceVar.appendChild(group);
+    }
+    if (prev) rampSourceVar.value = prev;
+  }
+
+  function pickFromSelection(target) {
+    rampStatus.textContent = "Reading selection…";
+    parent.postMessage({ pluginMessage: { type: "pick_from_selection", target: target } }, "*");
+  }
+  document.getElementById("light-eyedropper").addEventListener("click", () => pickFromSelection("light"));
+  document.getElementById("dark-eyedropper").addEventListener("click", () => pickFromSelection("dark"));
+  document.getElementById("light-eyedropper").title = "Pick from selected node's fill";
+  document.getElementById("dark-eyedropper").title = "Pick from selected node's fill";
+
+  // Initialize swatch backgrounds from default hex values.
+  (function initSwatches() {
+    const lh = normalizeHex(lightHex.value);
+    if (lh) lightSwatch.style.background = lh;
+    else lightSwatch.style.background = "transparent";
+    const dh = normalizeHex(darkHex.value);
+    if (dh) darkSwatch.style.background = dh;
+    else darkSwatch.style.background = "transparent";
+  })();
+
+  function syncHexInput(input, swatch) {
+    const hex = normalizeHex(input.value);
+    if (hex) {
+      input.value = hex;
+      swatch.style.background = hex;
+    } else if (!input.value.trim()) {
+      swatch.style.background = "transparent";
+    }
+    rampSourceVar.value = "";
+    renderRampPreview();
+    saveSettings();
+  }
+  lightHex.addEventListener("change", () => syncHexInput(lightHex, lightSwatch));
+  darkHex.addEventListener("change", () => syncHexInput(darkHex, darkSwatch));
+  rampSourceVar.addEventListener("change", () => {
+    if (!rampSourceVar.value) return;
+    const opt = rampSourceVar.options[rampSourceVar.selectedIndex];
+    const hex = opt && opt.dataset ? opt.dataset.hex : null;
+    if (hex) {
+      const norm = normalizeHex(hex);
+      if (norm) {
+        lightHex.value = norm;
+        lightSwatch.style.background = norm;
+        darkHex.value = norm;
+        darkSwatch.style.background = norm;
+      }
+    }
+    const name = opt ? opt.textContent : "";
+    const parts = name.split("/");
+    if (parts.length > 1) {
+      rampPrefix.value = parts.slice(0, -1).join("/");
+      saveSettings();
+    }
+    renderRampPreview();
+  });
+  rampPrefix.addEventListener("input", renderRampPreview);
+  rampPrefix.addEventListener("change", saveSettings);
+  rampCollection.addEventListener("change", populateRampPrefixSelect);
+  document.getElementById("ramp-prefix-existing").addEventListener("change", (e) => {
+    if (!e.target.value) return;
+    rampPrefix.value = e.target.value;
+    e.target.value = "";
+    renderRampPreview();
+    saveSettings();
+  });
+  opacityRampToggle.addEventListener("change", () => {
+    renderRampPreview();
+    saveSettings();
+  });
+  boostOpacityVibrancyToggle.addEventListener("change", () => {
+    renderRampPreview();
+    saveSettings();
+  });
+
+  function bindIntensitySlider(sliderId, valueId) {
+    const slider = document.getElementById(sliderId);
+    const valueEl = document.getElementById(valueId);
+    slider.addEventListener("input", () => {
+      valueEl.textContent = slider.value;
+      renderRampPreview();
+    });
+    slider.addEventListener("change", saveSettings);
+  }
+  bindIntensitySlider("light-intensity", "light-intensity-value");
+  bindIntensitySlider("dark-intensity", "dark-intensity-value");
+  rampCollection.addEventListener("change", saveSettings);
+
+  runRampBtn.onclick = () => {
+    const lightVal = normalizeHex(lightHex.value);
+    const darkVal = normalizeHex(darkHex.value);
+    if (!lightVal && !darkVal) {
+      rampStatus.textContent = "Enter a light and/or dark hex";
+      return;
+    }
+    if (lightHex.value.trim() && !lightVal) {
+      rampStatus.textContent = "Light hex is invalid";
+      return;
+    }
+    if (darkHex.value.trim() && !darkVal) {
+      rampStatus.textContent = "Dark hex is invalid";
+      return;
+    }
+    if (!rampCollection.value) {
+      rampStatus.textContent = "Pick a collection";
+      return;
+    }
+    const prefix = rampPrefix.value.trim();
+    if (!prefix) {
+      rampStatus.textContent = "Enter a prefix";
+      return;
+    }
+    runRampBtn.disabled = true;
+    rampStatus.textContent = "Generating…";
+    const intensities = getRampIntensities();
+    parent.postMessage({
+      pluginMessage: {
+        type: "generate_ramp",
+        collectionId: rampCollection.value,
+        prefix: prefix,
+        lightHex: lightVal || null,
+        darkHex: darkVal || null,
+        opacityRamp: opacityRampToggle.checked,
+        boostOpacityVibrancy: boostOpacityVibrancyToggle.checked,
+        lightIntensity: intensities.light,
+        darkIntensity: intensities.dark,
+      },
+    }, "*");
+  };
+
+  // ---------------------------------------------------------------- //
+  // Batch — read a Color Palette frame from the canvas and run       //
+  // generateRamp once per swatch. Reuses every Generate-ramp option. //
+  // ---------------------------------------------------------------- //
+  const batchCollection = document.getElementById("batch-collection");
+  const batchItemsEl = document.getElementById("batch-items");
+  const batchStatus = document.getElementById("batch-status");
+  const batchReadBtn = document.getElementById("batch-read");
+  const runBatchBtn = document.getElementById("run-batch");
+  const batchOpacityToggle = document.getElementById("batch-opacity-ramp");
+  const batchBoostToggle = document.getElementById("batch-boost-vibrancy");
+  const batchLightSlider = document.getElementById("batch-light-intensity");
+  const batchDarkSlider = document.getElementById("batch-dark-intensity");
+  // Items detected in the last "Read palette" call. Keyed nowhere — passed
+  // verbatim to code.js on Generate.
+  let batchItems = [];
+
+  function populateBatchCollections() {
+    const prev = batchCollection.value;
+    batchCollection.innerHTML = "";
+    if (!state.collections.length) {
+      const opt = document.createElement("option");
+      opt.textContent = "No collections in this file";
+      opt.disabled = true;
+      batchCollection.appendChild(opt);
+      return;
+    }
+    for (const c of state.collections) {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = c.name;
+      batchCollection.appendChild(opt);
+    }
+    // Same restore-with-fallback pattern as populateRampCollections — prefer
+    // the in-session pick; on first load fall back to the persisted id.
+    if (prev && state.collections.some((c) => c.id === prev)) {
+      batchCollection.value = prev;
+    } else if (
+      state.pendingBatchCollectionId &&
+      state.collections.some((c) => c.id === state.pendingBatchCollectionId)
+    ) {
+      batchCollection.value = state.pendingBatchCollectionId;
+    }
+    delete state.pendingBatchCollectionId;
+  }
+
+  function renderBatchItems() {
+    batchItemsEl.innerHTML = "";
+    if (!batchItems.length) {
+      batchItemsEl.style.display = "none";
+      return;
+    }
+    batchItemsEl.style.display = "flex";
+    for (const item of batchItems) {
+      const row = document.createElement("div");
+      row.style.display = "flex";
+      row.style.alignItems = "center";
+      row.style.gap = "8px";
+      // Each row: light tile + dark tile + the prefix label. A missing side
+      // renders as a dashed transparent slot so it's visually obvious.
+      function tile(hex) {
+        const t = document.createElement("div");
+        t.style.width = "24px";
+        t.style.height = "16px";
+        t.style.borderRadius = "3px";
+        t.style.flexShrink = "0";
+        if (hex) {
+          t.style.background = hex;
+          t.style.border = "1px solid rgba(0,0,0,0.08)";
+        } else {
+          t.style.background = "transparent";
+          t.style.border = "1px dashed rgba(127,127,127,0.4)";
+        }
+        return t;
+      }
+      const nameLabel = document.createElement("span");
+      nameLabel.style.flex = "1";
+      nameLabel.style.overflow = "hidden";
+      nameLabel.style.textOverflow = "ellipsis";
+      nameLabel.style.whiteSpace = "nowrap";
+      nameLabel.textContent = item.prefix;
+      // Hex code labels for each side, rendered in a monospaced muted font
+      // so they read as metadata next to the prefix.
+      const hexLabel = document.createElement("span");
+      hexLabel.style.fontFamily = "monospace";
+      hexLabel.style.fontSize = "11px";
+      hexLabel.style.opacity = "0.7";
+      hexLabel.style.flexShrink = "0";
+      const lightStr = item.lightHex ? item.lightHex.toUpperCase() : "—";
+      const darkStr = item.darkHex ? item.darkHex.toUpperCase() : "—";
+      hexLabel.textContent = lightStr + " / " + darkStr;
+      row.append(tile(item.lightHex), tile(item.darkHex), nameLabel, hexLabel);
+      batchItemsEl.appendChild(row);
+    }
+  }
+
+  batchReadBtn.addEventListener("click", () => {
+    batchStatus.textContent = "Reading…";
+    parent.postMessage({ pluginMessage: { type: "read_batch_palette" } }, "*");
+  });
+
+  // Persist on user changes — same plumbing as Generate ramp.
+  batchCollection.addEventListener("change", saveSettings);
+  batchOpacityToggle.addEventListener("change", saveSettings);
+  batchBoostToggle.addEventListener("change", saveSettings);
+  // Wire Batch sliders without going through bindIntensitySlider — that
+  // helper re-renders the Generate-ramp preview, which Batch doesn't need.
+  function bindBatchSlider(sliderId, valueId) {
+    const slider = document.getElementById(sliderId);
+    const valueEl = document.getElementById(valueId);
+    slider.addEventListener("input", () => { valueEl.textContent = slider.value; });
+    slider.addEventListener("change", saveSettings);
+  }
+  bindBatchSlider("batch-light-intensity", "batch-light-intensity-value");
+  bindBatchSlider("batch-dark-intensity", "batch-dark-intensity-value");
+
+  document.getElementById("cancel-batch").onclick = () => {
+    parent.postMessage({ pluginMessage: { type: "close" } }, "*");
+  };
+
+  runBatchBtn.onclick = () => {
+    if (!batchItems.length) {
+      batchStatus.textContent = "Read a palette first";
+      return;
+    }
+    if (!batchCollection.value) {
+      batchStatus.textContent = "Pick a collection";
+      return;
+    }
+    runBatchBtn.disabled = true;
+    batchStatus.textContent = "Generating " + batchItems.length + " ramps…";
+    parent.postMessage({
+      pluginMessage: {
+        type: "generate_batch_ramps",
+        collectionId: batchCollection.value,
+        items: batchItems,
+        opacityRamp: batchOpacityToggle.checked,
+        boostOpacityVibrancy: batchBoostToggle.checked,
+        lightIntensity: (parseInt(batchLightSlider.value, 10) || 50) / 100,
+        darkIntensity: (parseInt(batchDarkSlider.value, 10) || 50) / 100,
+      },
+    }, "*");
+  };
+
+  document.getElementById("create").onclick = () => {
+    const groups = [];
+    for (const c of state.collections) {
+      const modeId = state.selectedMode[c.id];
+      const selectedVars = c.variables.filter((v) => state.selected.has(c.id + "::" + v.id));
+      if (!selectedVars.length) continue;
+
+      if (modeId === "__pair__") {
+        const lightMode = c.modes.find((m) => m.name.toLowerCase() === "light");
+        const darkMode = c.modes.find((m) => m.name.toLowerCase() === "dark");
+        for (const m of [lightMode, darkMode]) {
+          if (!m) continue;
+          const items = selectedVars.map((v) => ({
+            variableId: v.id,
+            name: v.name,
+            hex: v.valuesByMode[m.modeId],
+          }));
+          groups.push({
+            label: c.name + " · " + m.name,
+            modeName: m.name,
+            modeId: m.modeId,
+            items: items,
+          });
+        }
+      } else {
+        const mode = c.modes.find((m) => m.modeId === modeId);
+        const modeName = mode ? mode.name : null;
+        const label = c.modes.length > 1 ? c.name + " · " + (modeName || "") : c.name;
+        const items = selectedVars.map((v) => ({
+          variableId: v.id,
+          name: v.name,
+          hex: v.valuesByMode[modeId],
+        }));
+        groups.push({ label: label, modeName: modeName, modeId: modeId, items: items });
+      }
+    }
+
+    parent.postMessage({
+      pluginMessage: {
+        type: "create",
+        payload: {
+          groups: groups,
+          title: document.getElementById("title").value.trim(),
+          columns: parseInt(document.getElementById("columns").value, 10) || 6,
+          swatchSize: parseInt(document.getElementById("size").value, 10) || 120,
+          gap: parseInt(document.getElementById("gap").value, 10) || 12,
+          includeName: document.getElementById("incl-name").checked,
+          includeHex: false,
+          bindVariable: document.getElementById("bind-var").checked,
+          bindAlias: document.getElementById("bind-alias").checked,
+          splitByGroup: document.getElementById("split-group").checked,
+          singleRow: document.getElementById("single-row").checked,
+        },
+      },
+    }, "*");
+  };
+</script>
+</body>
+</html>
