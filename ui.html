@@ -527,6 +527,10 @@
         <li>If the rectangle's fill is <strong>bound to a variable</strong>, the matched variable is set as an <strong>alias</strong> to that bound variable.</li>
       </ul>
     </div>
+    <div class="checks" style="margin-top: 10px;">
+      <label><input type="checkbox" id="update-incl-light" /> 000 – 500 (Light)</label>
+      <label><input type="checkbox" id="update-incl-dark" /> 500 (Dark) – 1000</label>
+    </div>
   </div>
   <footer>
     <div class="actions">
@@ -595,9 +599,14 @@
         <input type="range" id="dark-intensity" min="0" max="100" value="50" />
       </div>
     </div>
+    <div class="settings" style="margin-top: 6px;">
+      <div class="field" style="grid-column: 1 / -1;">
+        <label for="outer-saturation-boost">Outer saturation boost: <span id="outer-saturation-boost-value">0</span>%</label>
+        <input type="range" id="outer-saturation-boost" min="0" max="100" value="0" />
+      </div>
+    </div>
     <div class="checks">
       <label><input type="checkbox" id="opacity-ramp" /> Also create opacity ramp</label>
-      <label><input type="checkbox" id="boost-opacity-vibrancy" /> Boost opacity vibrancy to 100%</label>
     </div>
     <div id="ramp-preview" class="hint" style="display:flex; flex-direction:column; gap:4px; padding:8px;"></div>
     <div class="hint">
@@ -638,9 +647,14 @@
         <input type="range" id="batch-dark-intensity" min="0" max="100" value="50" />
       </div>
     </div>
+    <div class="settings" style="margin-top: 6px;">
+      <div class="field" style="grid-column: 1 / -1;">
+        <label for="batch-outer-saturation-boost">Outer saturation boost: <span id="batch-outer-saturation-boost-value">0</span>%</label>
+        <input type="range" id="batch-outer-saturation-boost" min="0" max="100" value="0" />
+      </div>
+    </div>
     <div class="checks">
       <label><input type="checkbox" id="batch-opacity-ramp" /> Also create opacity ramp</label>
-      <label><input type="checkbox" id="batch-boost-vibrancy" /> Boost opacity vibrancy to 100%</label>
     </div>
     <div class="hint">
       For each detected swatch (e.g. <code>WeatherColors/Indigo</code>), the same generator runs as Generate ramp — producing <code>&lt;swatch&gt;/000…1000</code> (or <code>&lt;swatch&gt;/Opaque/…</code> + <code>&lt;swatch&gt;/Opacity/…</code> with opacity on). Existing variables are renamed in place so aliases keep working.
@@ -829,7 +843,7 @@
   const rampStatus = document.getElementById("ramp-status");
   const runRampBtn = document.getElementById("run-ramp");
   const opacityRampToggle = document.getElementById("opacity-ramp");
-  const boostOpacityVibrancyToggle = document.getElementById("boost-opacity-vibrancy");
+  const outerSaturationBoostSlider = document.getElementById("outer-saturation-boost");
   let cpTarget = "light";
 
   // Step index (0..11) → human-friendly step name. Light=0..5, Dark=6..11.
@@ -1006,7 +1020,11 @@
     }
     if (s.rampPrefix !== undefined) document.getElementById("ramp-prefix").value = s.rampPrefix;
     if (s.opacityRamp !== undefined) document.getElementById("opacity-ramp").checked = !!s.opacityRamp;
-    if (s.boostOpacityVibrancy !== undefined) document.getElementById("boost-opacity-vibrancy").checked = !!s.boostOpacityVibrancy;
+    if (s.outerSaturationBoost !== undefined) {
+      const slider = document.getElementById("outer-saturation-boost");
+      slider.value = s.outerSaturationBoost;
+      document.getElementById("outer-saturation-boost-value").textContent = s.outerSaturationBoost;
+    }
     // Batch tab settings
     if (s.batchCollectionId !== undefined) state.pendingBatchCollectionId = s.batchCollectionId;
     if (s.batchLightIntensity !== undefined) {
@@ -1020,7 +1038,11 @@
       document.getElementById("batch-dark-intensity-value").textContent = s.batchDarkIntensity;
     }
     if (s.batchOpacityRamp !== undefined) document.getElementById("batch-opacity-ramp").checked = !!s.batchOpacityRamp;
-    if (s.batchBoostVibrancy !== undefined) document.getElementById("batch-boost-vibrancy").checked = !!s.batchBoostVibrancy;
+    if (s.batchOuterSaturationBoost !== undefined) {
+      const slider = document.getElementById("batch-outer-saturation-boost");
+      slider.value = s.batchOuterSaturationBoost;
+      document.getElementById("batch-outer-saturation-boost-value").textContent = s.batchOuterSaturationBoost;
+    }
     // The ramp-collection <option>s are populated AFTER applySettings runs
     // (see the "collections" message handler), so stash the saved id and let
     // populateRampCollections() apply it once the dropdown exists.
@@ -1051,12 +1073,12 @@
       rampPrefix: document.getElementById("ramp-prefix").value.trim() || "Imported/Color",
       rampCollectionId: rampCollection.value || "",
       opacityRamp: document.getElementById("opacity-ramp").checked,
-      boostOpacityVibrancy: document.getElementById("boost-opacity-vibrancy").checked,
+      outerSaturationBoost: parseInt(document.getElementById("outer-saturation-boost").value, 10) || 0,
       batchCollectionId: document.getElementById("batch-collection").value || "",
       batchLightIntensity: parseInt(document.getElementById("batch-light-intensity").value, 10) || 50,
       batchDarkIntensity: parseInt(document.getElementById("batch-dark-intensity").value, 10) || 50,
       batchOpacityRamp: document.getElementById("batch-opacity-ramp").checked,
-      batchBoostVibrancy: document.getElementById("batch-boost-vibrancy").checked,
+      batchOuterSaturationBoost: parseInt(document.getElementById("batch-outer-saturation-boost").value, 10) || 0,
       lightIntensity: parseInt(document.getElementById("light-intensity").value, 10) || 50,
       darkIntensity: parseInt(document.getElementById("dark-intensity").value, 10) || 50,
     };
@@ -1075,6 +1097,27 @@
       for (const c of state.collections) {
         if (state.selectedMode[c.id] === undefined) {
           state.selectedMode[c.id] = c.defaultModeId || (c.modes[0] && c.modes[0].modeId);
+        }
+      }
+      // Diagnostic — log Helios data the UI received so we can see if it
+      // matches the keys the UI uses for rendering. Right-click plugin
+      // window → Inspect → Console to see this.
+      const heliosDbg = state.collections.find(function (c) { return c.name === "Helios"; });
+      if (heliosDbg) {
+        console.log("[VarPalette UI] Helios collection",
+          "id=", heliosDbg.id,
+          "defaultModeId=", heliosDbg.defaultModeId,
+          "selectedMode=", state.selectedMode[heliosDbg.id],
+          "modes=", heliosDbg.modes,
+          "firstVariable=", heliosDbg.variables[0]);
+        if (heliosDbg.variables[0]) {
+          const v0 = heliosDbg.variables[0];
+          console.log("[VarPalette UI] Helios first variable",
+            "name=", v0.name,
+            "valuesByMode=", v0.valuesByMode,
+            "valueKeys=", Object.keys(v0.valuesByMode));
+          console.log("[VarPalette UI] lookup test —",
+            "selectedMode value=", v0.valuesByMode[state.selectedMode[heliosDbg.id]]);
         }
       }
       if (msg.settings) applySettings(msg.settings);
@@ -1179,6 +1222,7 @@
       if (r.skippedNoMatch) skips.push(r.skippedNoMatch + " unmatched");
       if (r.skippedSelf) skips.push(r.skippedSelf + " self-alias");
       if (r.skippedNoFill) skips.push(r.skippedNoFill + " no fill");
+      if (r.skippedOutOfRange) skips.push(r.skippedOutOfRange + " out of range");
       status.textContent = "Updated: " + summary.join(", ") + (skips.length ? " (" + skips.join(", ") + " skipped)" : "");
     } else if (msg.type === "bindings_result") {
       const r = msg.result;
@@ -1597,7 +1641,11 @@
   runUpdateBtn.onclick = () => {
     runUpdateBtn.disabled = true;
     updateStatus.textContent = "Scanning…";
-    parent.postMessage({ pluginMessage: { type: "update_from_selection" } }, "*");
+    parent.postMessage({ pluginMessage: {
+      type: "update_from_selection",
+      includeLight: document.getElementById("update-incl-light").checked,
+      includeDark: document.getElementById("update-incl-dark").checked,
+    } }, "*");
   };
 
   const bindingsStatus = document.getElementById("bindings-status");
@@ -1787,17 +1835,21 @@
     return "#" + (to(c.r) + to(c.g) + to(c.b)).toUpperCase();
   }
 
-  // Push the saturation of the given hex up to 100% in HSV, preserving hue
-  // and value. Used to make opacity-ramp swatches "vibrant" while leaving the
-  // opaque ramp's base color untouched.
-  function boostHexSaturation(hex) {
+  // Compute the per-step boosted base color (returned as a hex string) for
+  // the outer-saturation-boost feature. Mirrors boostedBaseForStep in
+  // code.js but uses the existing 0..255-channel HSV helpers from the
+  // color picker. Anchor positions: light i=5 (step "500 (Light)"), dark
+  // i=0 (step "500 (Dark)"). Achromatic input (s=0) is returned as-is.
+  function boostedBaseForStepHex(hex, mode, i, outerSaturationBoost) {
     if (!hex) return hex;
+    if (!outerSaturationBoost) return hex;
     const rgb = hexToRgb255(hex);
     const hsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
-    // If the color is achromatic (s=0), boosting saturation has nothing to
-    // anchor on — leave it alone so we don't pick a stale hue accidentally.
     if (hsv.s === 0) return hex;
-    return rgb255ToHex(hsvToRgb(hsv.h, 1, hsv.v));
+    const anchorI = mode === "dark" ? 0 : 5;
+    const distance = Math.abs(i - anchorI) / 5;
+    const stepS = hsv.s + distance * outerSaturationBoost * (1 - hsv.s);
+    return rgb255ToHex(hsvToRgb(hsv.h, stepS, hsv.v));
   }
 
   function tArrayFor(mode, intensity) {
@@ -1860,22 +1912,31 @@
     };
   }
 
+  function getOuterSaturationBoost() {
+    return (parseInt(outerSaturationBoostSlider.value, 10) || 0) / 100;
+  }
+
   function computeRamp(baseHex, mode) {
-    const base = hexToRgb255(baseHex);
     const intensities = getRampIntensities();
     const t = tArrayFor(mode, mode === "dark" ? intensities.dark : intensities.light);
-    if (mode === "dark") {
-      return t.map((tv) => ({
-        r: Math.round(base.r * tv),
-        g: Math.round(base.g * tv),
-        b: Math.round(base.b * tv),
-      }));
-    }
-    return t.map((tv) => ({
-      r: Math.round(base.r + (255 - base.r) * tv),
-      g: Math.round(base.g + (255 - base.g) * tv),
-      b: Math.round(base.b + (255 - base.b) * tv),
-    }));
+    const boost = getOuterSaturationBoost();
+    return t.map((tv, i) => {
+      // Per-step boosted base — same curve generateRampSection uses.
+      const stepHex = boostedBaseForStepHex(baseHex, mode, i, boost);
+      const stepBase = hexToRgb255(stepHex);
+      if (mode === "dark") {
+        return {
+          r: Math.round(stepBase.r * tv),
+          g: Math.round(stepBase.g * tv),
+          b: Math.round(stepBase.b * tv),
+        };
+      }
+      return {
+        r: Math.round(stepBase.r + (255 - stepBase.r) * tv),
+        g: Math.round(stepBase.g + (255 - stepBase.g) * tv),
+        b: Math.round(stepBase.b + (255 - stepBase.b) * tv),
+      };
+    });
   }
 
   function renderRampPreview() {
@@ -1985,19 +2046,21 @@
       }
 
       const intensities = getRampIntensities();
-      const boost = boostOpacityVibrancyToggle.checked;
-      const lightOpacityBase = boost && lightHexVal ? boostHexSaturation(lightHexVal) : lightHexVal;
-      const darkOpacityBase = boost && darkHexVal ? boostHexSaturation(darkHexVal) : darkHexVal;
+      const boost = getOuterSaturationBoost();
       if (lightHexVal) {
         const lightOpacities = opacityArrayFor("light", intensities.light);
         for (let i = 0; i < lightOpacities.length; i++) {
-          appendOpacityRow(lightOpacityBase, lightOpacities[i], i);
+          // Per-step boosted base — anchor at i=5 (light side).
+          const stepBase = boostedBaseForStepHex(lightHexVal, "light", i, boost);
+          appendOpacityRow(stepBase, lightOpacities[i], i);
         }
       }
       if (darkHexVal) {
         const darkOpacities = opacityArrayFor("dark", intensities.dark);
         for (let i = 0; i < darkOpacities.length; i++) {
-          appendOpacityRow(darkOpacityBase, darkOpacities[i], i + 6);
+          // Per-step boosted base — anchor at i=0 (dark side).
+          const stepBase = boostedBaseForStepHex(darkHexVal, "dark", i, boost);
+          appendOpacityRow(stepBase, darkOpacities[i], i + 6);
         }
       }
     }
@@ -2159,10 +2222,10 @@
     renderRampPreview();
     saveSettings();
   });
-  boostOpacityVibrancyToggle.addEventListener("change", () => {
-    renderRampPreview();
-    saveSettings();
-  });
+  // Outer saturation boost slider. Use bindIntensitySlider so it shares
+  // the same input/change behavior (live preview + save on release) as the
+  // light/dark intensity sliders.
+  bindIntensitySlider("outer-saturation-boost", "outer-saturation-boost-value");
 
   function bindIntensitySlider(sliderId, valueId) {
     const slider = document.getElementById(sliderId);
@@ -2212,7 +2275,7 @@
         lightHex: lightVal || null,
         darkHex: darkVal || null,
         opacityRamp: opacityRampToggle.checked,
-        boostOpacityVibrancy: boostOpacityVibrancyToggle.checked,
+        outerSaturationBoost: getOuterSaturationBoost(),
         lightIntensity: intensities.light,
         darkIntensity: intensities.dark,
       },
@@ -2229,7 +2292,7 @@
   const batchReadBtn = document.getElementById("batch-read");
   const runBatchBtn = document.getElementById("run-batch");
   const batchOpacityToggle = document.getElementById("batch-opacity-ramp");
-  const batchBoostToggle = document.getElementById("batch-boost-vibrancy");
+  const batchOuterSaturationBoostSlider = document.getElementById("batch-outer-saturation-boost");
   const batchLightSlider = document.getElementById("batch-light-intensity");
   const batchDarkSlider = document.getElementById("batch-dark-intensity");
   // Items detected in the last "Read palette" call. Keyed nowhere — passed
@@ -2323,7 +2386,7 @@
   // Persist on user changes — same plumbing as Generate ramp.
   batchCollection.addEventListener("change", saveSettings);
   batchOpacityToggle.addEventListener("change", saveSettings);
-  batchBoostToggle.addEventListener("change", saveSettings);
+  bindBatchSlider("batch-outer-saturation-boost", "batch-outer-saturation-boost-value");
   // Wire Batch sliders without going through bindIntensitySlider — that
   // helper re-renders the Generate-ramp preview, which Batch doesn't need.
   function bindBatchSlider(sliderId, valueId) {
@@ -2356,7 +2419,7 @@
         collectionId: batchCollection.value,
         items: batchItems,
         opacityRamp: batchOpacityToggle.checked,
-        boostOpacityVibrancy: batchBoostToggle.checked,
+        outerSaturationBoost: (parseInt(batchOuterSaturationBoostSlider.value, 10) || 0) / 100,
         lightIntensity: (parseInt(batchLightSlider.value, 10) || 50) / 100,
         darkIntensity: (parseInt(batchDarkSlider.value, 10) || 50) / 100,
       },

@@ -9,7 +9,7 @@ function rgbToHex({ r, g, b, a }) {
   return a !== undefined && a < 1 ? hex + to(a) : hex;
 }
 
-async function resolveAlias(value, modeId, seen) {
+async function resolveAlias(value, modeId, modeName, seen) {
   if (!seen) seen = new Set();
   if (!value || typeof value !== "object") return null;
   if (value.type === "VARIABLE_ALIAS") {
@@ -17,11 +17,28 @@ async function resolveAlias(value, modeId, seen) {
     seen.add(value.id);
     const aliased = await figma.variables.getVariableByIdAsync(value.id);
     if (!aliased || aliased.resolvedType !== "COLOR") return null;
+    // Try the direct mode-id lookup first — works when the alias points to
+    // another variable in the same collection (same mode ids).
     var aliasedValue = aliased.valuesByMode[modeId];
-    if (aliasedValue === undefined) {
-      aliasedValue = aliased.valuesByMode[Object.keys(aliased.valuesByMode)[0]];
+    // If that misses, the alias crosses collection boundaries. Match modes
+    // by NAME (e.g. "Light" → "Light", "Dark" → "Dark") instead of falling
+    // back to whatever mode happens to be listed first — that fallback was
+    // picking the wrong side for extended collections like "Helios" whose
+    // variables alias to variables in the parent "Colors" collection.
+    if (aliasedValue === undefined && modeName) {
+      const aliasedCollection = await figma.variables.getVariableCollectionByIdAsync(aliased.variableCollectionId);
+      if (aliasedCollection) {
+        const matching = aliasedCollection.modes.find(function (m) { return m.name === modeName; });
+        if (matching) aliasedValue = aliased.valuesByMode[matching.modeId];
+      }
     }
-    return resolveAlias(aliasedValue, modeId, seen);
+    // Last resort: any mode at all. Better to show the wrong side than
+    // nothing at all when neither id nor name match.
+    if (aliasedValue === undefined) {
+      const firstKey = Object.keys(aliased.valuesByMode)[0];
+      if (firstKey) aliasedValue = aliased.valuesByMode[firstKey];
+    }
+    return resolveAlias(aliasedValue, modeId, modeName, seen);
   }
   if ("r" in value && "g" in value && "b" in value) return value;
   return null;
@@ -30,16 +47,160 @@ async function resolveAlias(value, modeId, seen) {
 async function loadCollections() {
   const collections = await figma.variables.getLocalVariableCollectionsAsync();
   const result = [];
+  // Tally so we can surface a single notify summarizing what happened.
+  const debugStats = {
+    totalCollections: collections.length,
+    extendedCollections: 0,
+    methodAvailable: typeof figma.variables.getLocalVariableCollectionsAsync === "function",
+    nullSwatches: 0,
+    resolvedSwatches: 0,
+    extendedApiCalls: 0,
+    extendedApiOK: 0,
+  };
+
   for (const c of collections) {
+    // Diagnostic: dump every collection's identifying properties so we can
+    // see what Figma actually exposes for extended collections like Helios.
+    // Visible via Figma desktop → Plugins → Development → Show/hide console.
+    console.log("[VarPalette] collection",
+      "name=", c.name,
+      "id=", c.id,
+      "isExtension=", c.isExtension,
+      "parentVariableCollectionId=", c.parentVariableCollectionId,
+      "rootVariableCollectionId=", c.rootVariableCollectionId,
+      "remote=", c.remote,
+      "modes=", c.modes,
+      "variableCount=", c.variableIds.length);
+
     const variables = [];
+    const iterModeNameById = {};
+    for (const m of c.modes) iterModeNameById[m.modeId] = m.name;
+
+    const looksExtended =
+      !!c.isExtension ||
+      !!c.parentVariableCollectionId ||
+      !!c.rootVariableCollectionId ||
+      (c.modes && c.modes.some(function (m) { return !!m.parentModeId; }));
+    if (looksExtended) debugStats.extendedCollections++;
+
     for (const id of c.variableIds) {
       const v = await figma.variables.getVariableByIdAsync(id);
       if (!v || v.resolvedType !== "COLOR") continue;
+
+      // ALWAYS try the extended-collection API first when it's available on
+      // the variable. The docs are explicit: `valuesByMode` does not include
+      // extension overrides — only `valuesByModeForCollectionAsync(c)` does.
+      // For non-extended collections the call may throw or return the
+      // variable's own valuesByMode shape — handle both.
+      // Docs: https://developers.figma.com/docs/plugins/api/Variable/
+      let extendedValues = null;
+      if (typeof v.valuesByModeForCollectionAsync === "function") {
+        debugStats.extendedApiCalls++;
+        try {
+          const result = await v.valuesByModeForCollectionAsync(c);
+          if (result && typeof result === "object" && Object.keys(result).length) {
+            extendedValues = result;
+            debugStats.extendedApiOK++;
+          }
+          // Log only the first variable per collection to avoid console spam.
+          if (variables.length === 0) {
+            console.log("[VarPalette] valuesByModeForCollectionAsync",
+              c.name + "::" + v.name,
+              "result=", result,
+              "expectedKeys=", c.modes.map(function (m) { return m.modeId; }));
+          }
+        } catch (e) {
+          if (variables.length === 0) {
+            console.warn("[VarPalette] valuesByModeForCollectionAsync threw for",
+              c.name + "::" + v.name, e && e.message);
+          }
+          extendedValues = null;
+        }
+      }
+
+      let owner = null;
+      if (!extendedValues && v.variableCollectionId && v.variableCollectionId !== c.id) {
+        owner = await figma.variables.getVariableCollectionByIdAsync(v.variableCollectionId);
+      }
+
       const swatches = {};
       for (const mode of c.modes) {
-        const raw = v.valuesByMode[mode.modeId];
-        const resolved = await resolveAlias(raw, mode.modeId);
+        let raw;
+        let source = "(none)";
+
+        // Strategy 1: ExtendedVariableCollection.variableOverrides map.
+        // Direct property access — no async. Only contains override values
+        // (not inherited), so misses fall through to the next strategy.
+        if (raw === undefined && c.variableOverrides && c.variableOverrides[v.id]) {
+          const ov = c.variableOverrides[v.id][mode.modeId];
+          if (ov !== undefined) {
+            raw = ov;
+            source = "variableOverrides[id][modeId]";
+          }
+        }
+
+        // Strategy 2: valuesByModeForCollectionAsync result. Returns BOTH
+        // overridden and inherited per the docs.
+        if (raw === undefined && extendedValues) {
+          raw = extendedValues[mode.modeId];
+          if (raw !== undefined) {
+            source = "extendedValues[modeId]";
+          } else {
+            // Some Figma builds key the map with a composite id; try
+            // suffix matching as a fallback.
+            const wanted = mode.modeId;
+            const fallbackKey = Object.keys(extendedValues).find(function (k) {
+              return k === wanted || k.indexOf(wanted) >= 0 || (k.split("/").pop() === wanted.split("/").pop());
+            });
+            if (fallbackKey) {
+              raw = extendedValues[fallbackKey];
+              source = "extendedValues[fallback:" + fallbackKey + "]";
+            }
+          }
+        }
+
+        // Strategy 3: extended mode's parentModeId — for any inherited
+        // (un-overridden) value, the variable's own valuesByMode is keyed
+        // by the PARENT collection's mode ids. Use the parentModeId carried
+        // on each extended mode to look up the inherited value directly.
+        if (raw === undefined && mode.parentModeId !== undefined) {
+          const inh = v.valuesByMode[mode.parentModeId];
+          if (inh !== undefined) {
+            raw = inh;
+            source = "valuesByMode[parentModeId:" + mode.parentModeId + "]";
+          }
+        }
+
+        // Strategy 4: direct lookup by this collection's own modeId.
+        if (raw === undefined) {
+          raw = v.valuesByMode[mode.modeId];
+          if (raw !== undefined) source = "valuesByMode[modeId]";
+        }
+
+        // Strategy 5: cross-collection mode-name match via owner collection.
+        if (raw === undefined && owner) {
+          const matching = owner.modes.find(function (m) { return m.name === mode.name; });
+          if (matching) {
+            raw = v.valuesByMode[matching.modeId];
+            if (raw !== undefined) source = "owner.matchByName";
+          }
+        }
+        const resolved = await resolveAlias(raw, mode.modeId, mode.name);
         swatches[mode.modeId] = resolved ? rgbToHex(resolved) : null;
+        if (!resolved) {
+          debugStats.nullSwatches++;
+          console.warn("[VarPalette] No value for", c.name + "::" + v.name,
+            "mode=", mode.name, "(", mode.modeId, ")",
+            "source=", source,
+            "raw=", raw,
+            "looksExtended=", looksExtended,
+            "extendedValuesKeys=", extendedValues ? Object.keys(extendedValues) : null,
+            "ownerCollection=", v.variableCollectionId,
+            "thisCollection=", c.id,
+            "valueKeys=", Object.keys(v.valuesByMode));
+        } else {
+          debugStats.resolvedSwatches++;
+        }
       }
       variables.push({
         id: v.id,
@@ -57,40 +218,89 @@ async function loadCollections() {
       variables,
     });
   }
+  // Surface a one-shot summary so you can see the diagnostic state without
+  // opening the dev console. Fires unconditionally so we know the latest
+  // build is actually running.
+  console.log("[VarPalette] loadCollections summary", debugStats);
+  figma.notify(
+    "VarPalette[v3] cols=" + debugStats.totalCollections +
+    " ext=" + debugStats.extendedCollections +
+    " apiCalls=" + debugStats.extendedApiCalls +
+    " apiOK=" + debugStats.extendedApiOK +
+    " null=" + debugStats.nullSwatches +
+    " ok=" + debugStats.resolvedSwatches,
+    { timeout: 12000 }
+  );
   return result;
 }
 
 function hexToRgb(hex) {
   const h = (hex || "#000000").replace("#", "");
-  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6);
-  const num = parseInt(full, 16);
-  return {
+  // Support both 6-char (RRGGBB), 3-char shorthand (RGB), and 8-char with
+  // alpha (RRGGBBAA). loadCollections() emits 8-char hex when a variable's
+  // value has alpha < 1, so we must round-trip the alpha here — otherwise
+  // every paint we construct in buildPaletteFrame becomes fully opaque.
+  const expanded = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  const rgbHex = expanded.slice(0, 6);
+  const num = parseInt(rgbHex, 16);
+  const out = {
     r: ((num >> 16) & 255) / 255,
     g: ((num >> 8) & 255) / 255,
     b: (num & 255) / 255,
   };
+  if (expanded.length >= 8) {
+    out.a = parseInt(expanded.slice(6, 8), 16) / 255;
+  }
+  return out;
 }
 
-// Push a color's saturation up to 100% in HSV space, preserving hue and value.
-// Used by the "Boost opacity vibrancy" toggle so the opacity ramp uses a
-// fully-saturated base while the opaque ramp keeps the user's original hue.
-// Input/output are RGB objects with channels in 0..1. Achromatic input
-// (saturation = 0) is returned untouched — there's no hue to anchor to.
-function rgbBoostSaturation({ r, g, b }) {
+// HSV converters operating on RGB channels in 0..1.
+// rgbToHsvFloat returns h ∈ 0..360, s/v ∈ 0..1.
+// hsvToRgbFloat takes the same ranges and returns r/g/b ∈ 0..1.
+function rgbToHsvFloat(r, g, b) {
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const d = max - min;
-  if (max === 0 || d === 0) return { r: r, g: g, b: b };
-  // hsvToRgb at s=1, v=max collapses to: each channel = max if it's on the
-  // hue's primary edge, min-shifted otherwise. Easiest: rescale so the min
-  // channel hits 0 and the max channel stays at max.
-  // new = (old - min) * (max / (max - min))
-  const k = max / d;
-  return {
-    r: (r - min) * k,
-    g: (g - min) * k,
-    b: (b - min) * k,
-  };
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return { h: h, s: max === 0 ? 0 : d / max, v: max };
+}
+function hsvToRgbFloat(h, s, v) {
+  const c = v * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = v - c;
+  let r, g, b;
+  if (h < 60) { r = c; g = x; b = 0; }
+  else if (h < 120) { r = x; g = c; b = 0; }
+  else if (h < 180) { r = 0; g = c; b = x; }
+  else if (h < 240) { r = 0; g = x; b = c; }
+  else if (h < 300) { r = x; g = 0; b = c; }
+  else { r = c; g = 0; b = x; }
+  return { r: r + m, g: g + m, b: b + m };
+}
+
+// Compute the per-step base color after applying the outer-saturation-boost
+// curve. As you move outward from the 500 anchor (light: i=5, dark: i=0)
+// toward the most-shifted step (light: i=0, dark: i=5), saturation grows
+// linearly from S₀ toward S₀ + boost·(1 − S₀). Anchor stays at S₀; with
+// boost=0 every step stays at S₀ (off).
+//   stepS = S₀ + d × boost × (1 − S₀)
+// Achromatic input (s=0) has no hue to anchor to — return the literal base.
+function boostedBaseForStep(baseHex, mode, i, outerSaturationBoost) {
+  const baseRgb = hexToRgb(baseHex);
+  if (!outerSaturationBoost) return baseRgb;
+  const hsv = rgbToHsvFloat(baseRgb.r, baseRgb.g, baseRgb.b);
+  if (hsv.s === 0) return baseRgb;
+  const anchorI = mode === "dark" ? 0 : 5;
+  const distance = Math.abs(i - anchorI) / 5;
+  const stepS = hsv.s + distance * outerSaturationBoost * (1 - hsv.s);
+  return hsvToRgbFloat(hsv.h, stepS, hsv.v);
 }
 
 function modeStyle(modeName) {
@@ -198,7 +408,14 @@ async function buildPaletteFrame(groups, options, frameTitle) {
       block.resize(swatchSize, Math.round((swatchSize * 2) / 3));
       block.cornerRadius = 8;
       const baseColor = item.hex ? hexToRgb(item.hex) : { r: 0, g: 0, b: 0 };
-      const fill = { type: "SOLID", color: baseColor };
+      const fill = { type: "SOLID", color: { r: baseColor.r, g: baseColor.g, b: baseColor.b } };
+      // Variables with alpha < 1 round-trip through `valuesByMode` as
+      // 8-char hex; preserve that as the paint's opacity so the rendered
+      // swatch matches what the variable resolves to. setBoundVariableForPaint
+      // below only binds the color channel, leaving opacity intact.
+      if (baseColor.a !== undefined && baseColor.a < 1) {
+        fill.opacity = baseColor.a;
+      }
       let bound = false;
       if (bindVariable && variable) {
         block.fills = [figma.variables.setBoundVariableForPaint(fill, "color", variable)];
@@ -361,17 +578,35 @@ function findVariableGlobally(name, lookup) {
   return null;
 }
 
-async function updateVariablesFromSelection() {
+// Map a variable/rect name to which ramp half it belongs to, based on the
+// final "/"-segment (the step label). Returns "light" | "dark" | null.
+function classifyRampRange(name) {
+  if (!name) return null;
+  const step = name.split("/").pop();
+  let idx = RAMP_STEP_NAMES.indexOf(step);
+  if (idx < 0) idx = LEGACY_RAMP_STEP_NAMES.indexOf(step);
+  if (idx < 0) return null;
+  return idx <= 5 ? "light" : "dark";
+}
+
+async function updateVariablesFromSelection(opts) {
+  opts = opts || {};
+  const includeLight = opts.includeLight !== false;
+  const includeDark = opts.includeDark !== false;
+  // Filter only when exactly one range is checked; both-checked and
+  // neither-checked both mean "update everything".
+  const filterActive = includeLight !== includeDark;
+
   const selection = figma.currentPage.selection;
   if (!selection.length) {
     figma.notify("Select a palette frame first", { error: true });
-    return { updated: 0, aliased: 0, skippedNoMatch: 0, skippedSelf: 0, skippedNoFill: 0 };
+    return { updated: 0, aliased: 0, skippedNoMatch: 0, skippedSelf: 0, skippedNoFill: 0, skippedOutOfRange: 0 };
   }
 
   const lookup = await buildCollectionLookup();
   if (!lookup.size) {
     figma.notify("No local color variables found", { error: true });
-    return { updated: 0, aliased: 0, skippedNoMatch: 0, skippedSelf: 0, skippedNoFill: 0 };
+    return { updated: 0, aliased: 0, skippedNoMatch: 0, skippedSelf: 0, skippedNoFill: 0, skippedOutOfRange: 0 };
   }
 
   const rects = [];
@@ -394,6 +629,7 @@ async function updateVariablesFromSelection() {
   let aliased = 0;
   let skippedNoMatch = 0;
   let skippedSelf = 0;
+  let skippedOutOfRange = 0;
 
   for (const rect of rects) {
     const fill = rect.fills[0];
@@ -414,6 +650,15 @@ async function updateVariablesFromSelection() {
     if (!variable || !modeId) {
       skippedNoMatch++;
       continue;
+    }
+
+    if (filterActive) {
+      const range = classifyRampRange(rect.name);
+      const allowed = (range === "light" && includeLight) || (range === "dark" && includeDark);
+      if (!allowed) {
+        skippedOutOfRange++;
+        continue;
+      }
     }
 
     const isBound = !!(fill.boundVariables && fill.boundVariables.color);
@@ -446,11 +691,12 @@ async function updateVariablesFromSelection() {
   if (skippedNoMatch) skips.push(skippedNoMatch + " unmatched");
   if (skippedSelf) skips.push(skippedSelf + " self-alias");
   if (skippedNoFill) skips.push(skippedNoFill + " no fill");
+  if (skippedOutOfRange) skips.push(skippedOutOfRange + " out of range");
   let msg = "Updated: " + summary.join(", ");
   if (skips.length) msg += " (" + skips.join(", ") + " skipped)";
   figma.notify(msg);
 
-  return { updated, aliased, skippedNoMatch, skippedSelf, skippedNoFill };
+  return { updated, aliased, skippedNoMatch, skippedSelf, skippedNoFill, skippedOutOfRange };
 }
 
 const SETTINGS_KEY = "variable-palette:settings";
@@ -852,14 +1098,10 @@ function rampTArray(mode, intensity) {
   return out;
 }
 
-async function generateRampSection({ baseHex, mode, collection, modeId, prefix, existingByName, intensity }) {
+async function generateRampSection({ baseHex, mode, collection, modeId, prefix, existingByName, intensity, outerSaturationBoost }) {
   const isDark = mode === "dark";
   const T = rampTArray(mode, intensity);
   const indexBase = isDark ? 6 : 0;
-  const base = hexToRgb(baseHex);
-  const baseR = base.r * 255;
-  const baseG = base.g * 255;
-  const baseB = base.b * 255;
 
   let created = 0;
   let overwritten = 0;
@@ -868,6 +1110,13 @@ async function generateRampSection({ baseHex, mode, collection, modeId, prefix, 
   // 05 → 00 (light) or 11 → 06 (dark) places 00 / 06 at the top of the list.
   for (let i = T.length - 1; i >= 0; i--) {
     const t = T[i];
+    // Per-step boosted base — saturation pushed outward from the 500
+    // anchor. With outerSaturationBoost = 0 this collapses to the literal
+    // base (anchor's S₀) at every step.
+    const stepBase = boostedBaseForStep(baseHex, mode, i, outerSaturationBoost || 0);
+    const baseR = stepBase.r * 255;
+    const baseG = stepBase.g * 255;
+    const baseB = stepBase.b * 255;
     let r, g, b;
     if (isDark) {
       r = Math.round(baseR * t) / 255;
@@ -919,8 +1168,11 @@ function rampOpacityArray(mode, intensity) {
   return out;
 }
 
-async function generateOpacitySection({ baseHex, opacities, indexBase, collection, modeId, opacityPrefix, existingByName, boostVibrancy }) {
-  const base = boostVibrancy ? rgbBoostSaturation(hexToRgb(baseHex)) : hexToRgb(baseHex);
+async function generateOpacitySection({ baseHex, opacities, indexBase, collection, modeId, opacityPrefix, existingByName, outerSaturationBoost }) {
+  // indexBase encodes which side this is — 0 for light (anchor at i=5),
+  // 6 for dark (anchor at i=0). Pass that on as the `mode` param so
+  // boostedBaseForStep picks the right anchor.
+  const mode = indexBase === 6 ? "dark" : "light";
   let created = 0;
   let overwritten = 0;
   for (let i = opacities.length - 1; i >= 0; i--) {
@@ -929,6 +1181,8 @@ async function generateOpacitySection({ baseHex, opacities, indexBase, collectio
     const a = Math.round(opacities[i] * 100) / 100;
     const stepNum = i + indexBase;
     const name = opacityPrefix + "/" + RAMP_STEP_NAMES[stepNum];
+    // Per-step boosted base — same curve as the opaque ramp uses.
+    const base = boostedBaseForStep(baseHex, mode, i, outerSaturationBoost || 0);
     const value = { r: base.r, g: base.g, b: base.b, a: a };
     let v = existingByName.get(name);
     if (v) {
@@ -980,7 +1234,7 @@ function migrateRampGroup(existingByName, prefix, desiredGroup, alternateGroups)
   }
 }
 
-async function generateRamp({ collectionId, prefix, lightHex, darkHex, opacityRamp, boostOpacityVibrancy, lightIntensity, darkIntensity, silent }) {
+async function generateRamp({ collectionId, prefix, lightHex, darkHex, opacityRamp, outerSaturationBoost, lightIntensity, darkIntensity, silent }) {
   const collection = await figma.variables.getVariableCollectionByIdAsync(collectionId);
   if (!collection) {
     figma.notify("Collection not found", { error: true });
@@ -1021,6 +1275,7 @@ async function generateRamp({ collectionId, prefix, lightHex, darkHex, opacityRa
       baseHex: darkHex, mode: "dark", collection, modeId,
       prefix: opaqueGroup, existingByName,
       intensity: darkIntensity,
+      outerSaturationBoost: outerSaturationBoost,
     });
     created += r.created;
     overwritten += r.overwritten;
@@ -1030,6 +1285,7 @@ async function generateRamp({ collectionId, prefix, lightHex, darkHex, opacityRa
       baseHex: lightHex, mode: "light", collection, modeId,
       prefix: opaqueGroup, existingByName,
       intensity: lightIntensity,
+      outerSaturationBoost: outerSaturationBoost,
     });
     created += r.created;
     overwritten += r.overwritten;
@@ -1045,7 +1301,7 @@ async function generateRamp({ collectionId, prefix, lightHex, darkHex, opacityRa
           opacities: rampOpacityArray("dark", darkIntensity),
           indexBase: 6,
           collection, modeId, opacityPrefix: opacityGroup, existingByName,
-          boostVibrancy: !!boostOpacityVibrancy,
+          outerSaturationBoost: outerSaturationBoost,
         });
         created += r.created;
         overwritten += r.overwritten;
@@ -1056,7 +1312,7 @@ async function generateRamp({ collectionId, prefix, lightHex, darkHex, opacityRa
           opacities: rampOpacityArray("light", lightIntensity),
           indexBase: 0,
           collection, modeId, opacityPrefix: opacityGroup, existingByName,
-          boostVibrancy: !!boostOpacityVibrancy,
+          outerSaturationBoost: outerSaturationBoost,
         });
         created += r.created;
         overwritten += r.overwritten;
@@ -1178,7 +1434,10 @@ figma.ui.onmessage = async (msg) => {
       figma.notify(result.count > 1 ? "Created " + result.count + " palettes" : "Palette created: " + result.name);
       figma.ui.postMessage({ type: "created", result });
     } else if (msg.type === "update_from_selection") {
-      const result = await updateVariablesFromSelection();
+      const result = await updateVariablesFromSelection({
+        includeLight: msg.includeLight !== false,
+        includeDark: msg.includeDark !== false,
+      });
       figma.ui.postMessage({ type: "update_result", result });
     } else if (msg.type === "connect_bindings") {
       const result = await connectBindings();
@@ -1221,7 +1480,7 @@ figma.ui.onmessage = async (msg) => {
           lightHex: item.lightHex || null,
           darkHex: item.darkHex || null,
           opacityRamp: !!msg.opacityRamp,
-          boostOpacityVibrancy: !!msg.boostOpacityVibrancy,
+          outerSaturationBoost: msg.outerSaturationBoost || 0,
           lightIntensity: msg.lightIntensity,
           darkIntensity: msg.darkIntensity,
           silent: true,
